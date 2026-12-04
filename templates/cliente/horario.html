@@ -1,0 +1,46 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Escolha o horário{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('cliente.servico') }}">← Trocar serviço</a>
+<h1 class="titulo">Quando fica melhor pra você?</h1>
+
+<div class="chip-servico">
+  <strong>{{ servico.nome }}</strong>
+  <span>{{ servico.duracao_minutos }} min · {{ servico.preco_centavos | reais }}</span>
+</div>
+
+<p class="secao">Dia</p>
+<div class="faixa-dias">
+  {% for d in dias %}
+  <a class="dia {{ 'selecionado' if d == dia }}" href="{{ url_for('cliente.horario', data=d.isoformat()) }}">
+    <small>{{ d | dia_curto }}</small>
+    <strong>{{ d.day }}</strong>
+  </a>
+  {% endfor %}
+</div>
+
+{% if profissionais|length > 1 %}
+<p class="secao">Profissional</p>
+<div class="chips">
+  <a class="chip {{ 'selecionado' if not preferida }}"
+     href="{{ url_for('cliente.horario', data=dia.isoformat() if dia else None, profissional='') }}">Sem preferência</a>
+  {% for p in profissionais %}
+  <a class="chip {{ 'selecionado' if preferida and preferida.id == p.id }}"
+     href="{{ url_for('cliente.horario', data=dia.isoformat() if dia else None, profissional=p.id) }}">{{ p.nome }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<p class="secao">Horários livres {% if dia %}· {{ dia | dia_por_extenso }}{% endif %}</p>
+{% if not profissionais %}
+  <p class="vazio">No momento ninguém está atendendo esse serviço.</p>
+{% elif horarios %}
+  <div class="grade-horarios">
+    {% for h in horarios %}
+    <a class="horario" href="{{ url_for('cliente.confirmar', data=dia.isoformat(), hora=h) }}">{{ h }}</a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="vazio">Nenhum horário livre nesse dia. Que tal outro dia{% if preferida %} ou "Sem preferência"{% endif %}?</p>
+{% endif %}
+{% endblock %}

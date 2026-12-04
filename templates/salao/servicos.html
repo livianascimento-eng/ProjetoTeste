@@ -1,0 +1,31 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Serviços{% endblock %}
+{% block conteudo %}
+<header class="cabecalho">
+  <div>
+    <h1>Serviços</h1>
+    <p class="subtitulo">O que aparece para as clientes na hora de agendar.</p>
+  </div>
+  <a class="botao-principal compacto" href="{{ url_for('salao.novo_servico') }}">+ Novo serviço</a>
+</header>
+
+<section class="bloco">
+  {% if servicos %}
+  <div class="tabela-rolagem">
+  <table>
+    <tr><th>Serviço</th><th>Área</th><th>Duração</th><th>Preço</th></tr>
+    {% for s in servicos %}
+    <tr>
+      <td>{{ s.nome }}{% if s.descricao %}<small>{{ s.descricao }}</small>{% endif %}</td>
+      <td><span class="etiqueta">{{ s.area }}</span></td>
+      <td>{{ s.duracao_minutos }} min</td>
+      <td class="col-valor">{{ s.preco_centavos | reais }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="vazio">Nenhum serviço cadastrado ainda.</p>
+  {% endif %}
+</section>
+{% endblock %}

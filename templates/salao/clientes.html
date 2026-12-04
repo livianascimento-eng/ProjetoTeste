@@ -1,0 +1,30 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Clientes{% endblock %}
+{% block conteudo %}
+<header class="cabecalho">
+  <div>
+    <h1>Clientes</h1>
+    <p class="subtitulo">Entram aqui sozinhas quando agendam pelo site.</p>
+  </div>
+</header>
+
+<section class="bloco">
+  {% if clientes %}
+  <div class="tabela-rolagem">
+  <table>
+    <tr><th>Nome</th><th>WhatsApp</th><th>Agendamentos</th><th>Último</th></tr>
+    {% for c in clientes %}
+    <tr>
+      <td>{{ c.nome }}</td>
+      <td>{{ c.telefone | telefone }}</td>
+      <td>{{ c.total_agendamentos }}</td>
+      <td>{{ c.ultimo | data_hora if c.ultimo else "—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="vazio">Nenhuma cliente ainda.</p>
+  {% endif %}
+</section>
+{% endblock %}

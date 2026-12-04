@@ -1,0 +1,7 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Horário indisponível{% endblock %}
+{% block conteudo %}
+<h1 class="titulo">Ops, esse horário acabou de ser ocupado</h1>
+<p class="texto-apoio">Outra cliente agendou um pouquinho antes de você. Escolha outro horário, por favor.</p>
+<a class="botao-principal" href="{{ url_for('cliente.horario') }}">Ver horários livres</a>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Escolha o serviço{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('cliente.inicio') }}">← Voltar</a>
+<h1 class="titulo">O que vamos fazer, {{ primeiro_nome }}?</h1>
+
+{% if not areas %}
+  <p class="vazio">Ainda não há serviços disponíveis.</p>
+{% else %}
+<nav class="abas">
+  {% for a in areas %}
+  <a class="aba {{ 'ativa' if a == area }}" href="{{ url_for('cliente.servico', area=a) }}">{{ a }}</a>
+  {% endfor %}
+</nav>
+
+<div class="lista-servicos">
+  {% for s in servicos %}
+  <a class="item-servico {{ 'selecionado' if s.id == selecionado }}"
+     href="{{ url_for('cliente.escolher_servico', servico_id=s.id) }}">
+    <span class="item-info">
+      <strong>{{ s.nome }}</strong>
+      <small>{{ s.duracao_minutos }} min{% if s.descricao %} · {{ s.descricao }}{% endif %}</small>
+    </span>
+    <span class="item-preco">{{ s.preco_centavos | reais }}</span>
+    <span class="seta" aria-hidden="true">›</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

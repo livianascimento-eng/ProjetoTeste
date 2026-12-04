@@ -1,0 +1,20 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Confirmar{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('cliente.horario', data=dia.isoformat()) }}">← Trocar horário</a>
+<h1 class="titulo">Confere se está tudo certo</h1>
+
+<dl class="resumo">
+  <div><dt>Serviço</dt><dd>{{ servico.nome }}</dd></div>
+  <div><dt>Dia</dt><dd>{{ dia | dia_por_extenso }}</dd></div>
+  <div><dt>Horário</dt><dd>{{ hora }} · {{ servico.duracao_minutos }} min</dd></div>
+  <div><dt>Profissional</dt><dd>{{ preferida.nome if preferida else "A primeira disponível" }}</dd></div>
+  <div><dt>Nome</dt><dd>{{ nome }}</dd></div>
+  <div class="total"><dt>Valor</dt><dd>{{ servico.preco_centavos | reais }}</dd></div>
+</dl>
+
+<form method="post">
+  <button type="submit" class="botao-principal">Confirmar agendamento</button>
+</form>
+<p class="nota">O pagamento é feito no salão.</p>
+{% endblock %}

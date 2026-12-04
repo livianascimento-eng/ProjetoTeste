@@ -1,32 +1,34 @@
 -- schema.sql — Banco de dados do sistema do salão (SQLite)
 -- Datas sempre no formato 'AAAA-MM-DD HH:MM:SS' (ex.: '2026-12-04 14:30:00').
 -- Preços sempre em centavos (ex.: R$ 45,90 = 4590).
+-- Telefones guardados só com números (ex.: '92991234567').
 
 PRAGMA foreign_keys = ON;
 
--- Quem agenda
+-- Quem agenda (criado automaticamente no primeiro agendamento)
 CREATE TABLE IF NOT EXISTS clientes (
     id          INTEGER PRIMARY KEY,
     nome        TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
-    telefone    TEXT    NOT NULL,
+    telefone    TEXT    NOT NULL UNIQUE,
     email       TEXT,
     observacoes TEXT,
     criado_em   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
--- Quem atende
+-- Quem atende. Cada profissional cuida de UMA área (Cabelo, Unhas, ...)
 CREATE TABLE IF NOT EXISTS profissionais (
-    id            INTEGER PRIMARY KEY,
-    nome          TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
-    especialidade TEXT,
-    telefone      TEXT,
-    ativo         INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
+    id        INTEGER PRIMARY KEY,
+    nome      TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
+    area      TEXT    NOT NULL,
+    telefone  TEXT,
+    ativo     INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
 );
 
--- Catálogo do salão
+-- Catálogo do salão. Cada serviço pertence a UMA área
 CREATE TABLE IF NOT EXISTS servicos (
     id              INTEGER PRIMARY KEY,
     nome            TEXT    NOT NULL UNIQUE CHECK (length(trim(nome)) > 0),
+    area            TEXT    NOT NULL,
     descricao       TEXT,
     preco_centavos  INTEGER NOT NULL CHECK (preco_centavos >= 0),
     duracao_minutos INTEGER NOT NULL CHECK (duracao_minutos > 0),
@@ -49,7 +51,7 @@ CREATE TABLE IF NOT EXISTS agendamentos (
     CHECK (data_hora_fim > data_hora_inicio)
 );
 
--- Serviços de cada agendamento (N:N)
+-- Serviços de cada agendamento
 CREATE TABLE IF NOT EXISTS agendamento_servicos (
     agendamento_id         INTEGER NOT NULL REFERENCES agendamentos(id) ON DELETE CASCADE,
     servico_id             INTEGER NOT NULL REFERENCES servicos(id)     ON DELETE RESTRICT,

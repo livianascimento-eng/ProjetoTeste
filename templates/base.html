@@ -3,34 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}Salão{% endblock %}</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
-    nav a { margin-right: 1rem; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
-    label { display: block; margin-top: 1rem; }
-    input, textarea, select { width: 100%; padding: .4rem; box-sizing: border-box; }
-    input[type="checkbox"] { width: auto; }
-    button { margin-top: 1rem; padding: .5rem 1rem; }
-    td form { display: inline; }
-    td button { margin: 0 .2rem .2rem 0; padding: .2rem .5rem; }
-    .erro { color: #b00020; }
-    .status { padding: .1rem .5rem; border-radius: 1rem; font-size: .85rem; }
-    .status-agendado  { background: #e3f2fd; }
-    .status-concluido { background: #e8f5e9; }
-    .status-cancelado { background: #eeeeee; }
-    .status-faltou    { background: #fdecea; }
-  </style>
+  <title>{% block titulo %}Agendar{% endblock %} · {{ NOME_SALAO }}</title>
+
+  <!-- Fontes do Google: Playfair Display (títulos) e Lato (texto) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <nav>
-    <a href="{{ url_for('listar_agendamentos') }}">Agenda</a>
-    <a href="{{ url_for('listar_clientes') }}">Clientes</a>
-    <a href="{{ url_for('listar_servicos') }}">Serviços</a>
-    <a href="{{ url_for('listar_profissionais') }}">Profissionais</a>
-  </nav>
-  <hr>
-  {% block conteudo %}{% endblock %}
+  {% set pagina = request.endpoint or "" %}
+  {% set area_publica = pagina in ("agendar", "agendamento_confirmado") %}
+
+  <header class="topo">
+    <div class="topo-conteudo">
+      {% set partes = NOME_SALAO.split(" ", 1) %}
+      <a class="marca" href="{{ url_for('agendar') }}">{{ partes[0] }} <span>{{ partes[1] if partes|length > 1 }}</span></a>
+
+      {% if area_publica %}
+      <nav>
+        <a href="{{ url_for('listar_agendamentos') }}" class="discreto">Área do salão</a>
+      </nav>
+      {% else %}
+      <nav>
+        <a href="{{ url_for('listar_agendamentos') }}" class="{{ 'ativo' if pagina in ('listar_agendamentos', 'mudar_status') }}">Agenda</a>
+        <a href="{{ url_for('listar_clientes') }}" class="{{ 'ativo' if 'cliente' in pagina }}">Clientes</a>
+        <a href="{{ url_for('listar_servicos') }}" class="{{ 'ativo' if 'servico' in pagina }}">Serviços</a>
+        <a href="{{ url_for('listar_profissionais') }}" class="{{ 'ativo' if 'profissiona' in pagina }}">Profissionais</a>
+        <a href="{{ url_for('agendar') }}" class="discreto">Página de agendamento ↗</a>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+
+  <main>
+    {% block conteudo %}{% endblock %}
+  </main>
 </body>
 </html>

@@ -1,0 +1,22 @@
+{% extends "cliente/base.html" %}
+{% block conteudo %}
+<h1 class="titulo">Olá! Vamos agendar seu horário?</h1>
+<p class="texto-apoio">Para começar, conta pra gente quem é você.</p>
+
+{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+
+<form method="post" class="formulario">
+  <label class="campo">
+    <span>Seu nome</span>
+    <input name="nome" value="{{ nome }}" placeholder="Ex.: Ana Souza" autocomplete="name" required autofocus>
+  </label>
+  <label class="campo">
+    <span>WhatsApp</span>
+    <input name="telefone" value="{{ telefone | telefone }}" type="tel" inputmode="tel"
+           placeholder="(92) 99123-4567" autocomplete="tel" required>
+  </label>
+
+  <button type="submit" class="botao-principal">Escolher serviço <span aria-hidden="true">→</span></button>
+  <p class="nota">Usamos seu número só para falar sobre o seu horário.</p>
+</form>
+{% endblock %}

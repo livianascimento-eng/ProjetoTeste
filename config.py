@@ -1,0 +1,30 @@
+"""Configurações do salão. Mude aqui e o sistema inteiro acompanha."""
+import os
+from datetime import time
+
+from dotenv import load_dotenv
+
+load_dotenv(override=True)  # lê o arquivo .env e coloca os valores nas variáveis de ambiente
+
+NOME_SALAO = "Studio Rosé"
+FRASE_SALAO = "Beleza com hora marcada."
+
+# Áreas de atendimento. Cada profissional e cada serviço pertencem a uma delas.
+AREAS = ["Cabelo", "Unhas", "Depilação", "Sobrancelha", "Maquiagem"]
+
+# Horário de funcionamento (igual para todas as profissionais)
+DIAS_FUNCIONAMENTO = {0, 1, 2, 3, 4, 5}  # 0 = segunda ... 5 = sábado, 6 = domingo
+ABERTURA = time(9, 0)
+FECHAMENTO = time(18, 0)
+
+INTERVALO_MINUTOS = 30  # de quanto em quanto tempo os horários aparecem
+DIAS_A_FRENTE = 14      # até quantos dias no futuro dá para agendar
+
+# Segurança: os valores secretos ficam no arquivo .env, que NÃO vai para o GitHub
+SECRET_KEY = os.environ.get("SECRET_KEY")
+SENHA_SALAO = os.environ.get("SENHA_SALAO")
+
+if not SECRET_KEY or not SENHA_SALAO:
+    raise RuntimeError(
+        "Faltam SECRET_KEY e/ou SENHA_SALAO no arquivo .env. Veja o .env.example."
+    )

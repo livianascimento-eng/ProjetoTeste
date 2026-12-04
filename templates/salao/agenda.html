@@ -1,0 +1,71 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Agenda{% endblock %}
+{% block conteudo %}
+<header class="cabecalho">
+  <div>
+    <h1>Agenda</h1>
+    <p class="subtitulo">{{ dia | dia_por_extenso }}{% if dia == hoje %} · hoje{% endif %}</p>
+  </div>
+  <div class="navegacao-dias">
+    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_anterior.isoformat()) }}" title="Dia anterior">‹</a>
+    <a class="botao-secundario" href="{{ url_for('salao.agenda') }}">Hoje</a>
+    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_seguinte.isoformat()) }}" title="Próximo dia">›</a>
+    <form method="get" class="escolher-dia">
+      <input type="date" name="data" value="{{ dia.isoformat() }}" onchange="this.form.submit()" aria-label="Escolher dia">
+    </form>
+  </div>
+</header>
+
+<section class="indicadores">
+  <div class="indicador"><span>Atendimentos</span><strong>{{ resumo.total }}</strong></div>
+  <div class="indicador"><span>Concluídos</span><strong>{{ resumo.concluidos }}</strong></div>
+  <div class="indicador"><span>Faturamento previsto</span><strong>{{ resumo.faturamento | reais }}</strong></div>
+</section>
+
+{% if novos %}
+<section class="bloco novos">
+  <h2>Chegaram pelo site <span class="contador">{{ novos|length }}</span></h2>
+  <ul class="lista-novos">
+    {% for a in novos %}
+    <li>
+      <span class="etiqueta-novo">Novo</span>
+      <strong>{{ a.cliente }}</strong>
+      <span>{{ a.servicos }} com {{ a.profissional }}</span>
+      <a href="{{ url_for('salao.agenda', data=a.data_hora_inicio[:10]) }}">{{ a.data_hora_inicio | data_hora }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="bloco">
+  {% if agendamentos %}
+  <div class="tabela-rolagem">
+  <table>
+    <tr><th>Horário</th><th>Cliente</th><th>Serviço</th><th>Profissional</th><th>Valor</th><th>Status</th></tr>
+    {% for a in agendamentos %}
+    <tr class="linha-{{ a.status }}">
+      <td class="col-hora"><strong>{{ a.data_hora_inicio | hora }}</strong><small>até {{ a.data_hora_fim | hora }}</small></td>
+      <td>{{ a.cliente }}<small>{{ a.telefone | telefone }}</small></td>
+      <td>{{ a.servicos or "—" }}</td>
+      <td>{{ a.profissional }}</td>
+      <td class="col-valor">{{ a.total_centavos | reais }}</td>
+      <td>
+        <span class="status status-{{ a.status }}">{{ {"agendado": "Agendado", "concluido": "Concluído", "cancelado": "Cancelado", "faltou": "Faltou"}[a.status] }}</span>
+        {% if a.status == "agendado" %}
+        <form method="post" action="{{ url_for('salao.mudar_status', agendamento_id=a.id) }}" class="acoes">
+          <button name="status" value="concluido">Concluir</button>
+          <button name="status" value="faltou">Faltou</button>
+          <button name="status" value="cancelado">Cancelar</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="vazio">Nenhum atendimento neste dia.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Agendado!{% endblock %}
+{% block conteudo %}
+<div class="sucesso">
+  <div class="selo" aria-hidden="true">✓</div>
+  <h1 class="titulo">Agendado, {{ a.cliente.split()[0] }}!</h1>
+  <p class="texto-apoio">Te esperamos {{ inicio.date() | dia_por_extenso }}, às {{ inicio.strftime('%H:%M') }}.</p>
+
+  <dl class="resumo">
+    <div><dt>Serviço</dt><dd>{{ a.servico }}</dd></div>
+    <div><dt>Profissional</dt><dd>{{ a.profissional }}</dd></div>
+    <div class="total"><dt>Valor</dt><dd>{{ a.preco | reais }}</dd></div>
+  </dl>
+
+  <a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar outro serviço</a>
+  <a class="botao-texto" href="{{ url_for('cliente.inicio') }}">Voltar ao início</a>
+</div>
+{% endblock %}

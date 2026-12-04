@@ -1,0 +1,37 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Novo serviço{% endblock %}
+{% block conteudo %}
+<header class="cabecalho">
+  <div><h1>Novo serviço</h1></div>
+</header>
+
+<section class="bloco bloco-form">
+  {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+  <form method="post" class="formulario">
+    <label class="campo"><span>Nome</span>
+      <input name="nome" value="{{ dados.get('nome', '') }}" required>
+    </label>
+    <label class="campo"><span>Área</span>
+      <select name="area" required>
+        <option value="">Escolha...</option>
+        {% for a in areas %}<option {{ 'selected' if dados.get('area') == a }}>{{ a }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="campo"><span>Descrição (opcional)</span>
+      <input name="descricao" value="{{ dados.get('descricao', '') }}" placeholder="Ex.: Lavagem inclusa">
+    </label>
+    <div class="campos-lado">
+      <label class="campo"><span>Preço (R$)</span>
+        <input name="preco" inputmode="decimal" placeholder="45,90" value="{{ dados.get('preco', '') }}" required>
+      </label>
+      <label class="campo"><span>Duração (min)</span>
+        <input name="duracao" type="number" min="1" placeholder="40" value="{{ dados.get('duracao', '') }}" required>
+      </label>
+    </div>
+    <div class="acoes-form">
+      <button type="submit" class="botao-principal compacto">Salvar</button>
+      <a class="botao-texto" href="{{ url_for('salao.servicos') }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

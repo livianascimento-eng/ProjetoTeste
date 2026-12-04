@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Salão{% endblock %} · {{ NOME_SALAO }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="salao">
+  {% set pagina = request.endpoint or "" %}
+  <div class="painel">
+    <aside class="menu-lateral">
+      <div class="menu-marca">
+        <span class="logo pequeno">{{ INICIAIS_SALAO }}</span>
+        <span>
+          <strong>{{ NOME_SALAO }}</strong>
+          <small>Sistema do salão</small>
+        </span>
+      </div>
+      <nav class="menu">
+        <a href="{{ url_for('salao.agenda') }}" class="{{ 'ativo' if pagina in ('salao.agenda', 'salao.mudar_status') }}">Agenda</a>
+        <a href="{{ url_for('salao.clientes') }}" class="{{ 'ativo' if pagina == 'salao.clientes' }}">Clientes</a>
+        <a href="{{ url_for('salao.servicos') }}" class="{{ 'ativo' if 'servico' in pagina }}">Serviços</a>
+        <a href="{{ url_for('salao.profissionais') }}" class="{{ 'ativo' if 'profissiona' in pagina }}">Profissionais</a>
+      </nav>
+      <a class="sair" href="{{ url_for('salao.sair') }}">Sair</a>
+    </aside>
+
+    <main class="painel-conteudo">
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

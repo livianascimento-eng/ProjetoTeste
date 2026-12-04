@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Agende seu horário{% endblock %} · {{ NOME_SALAO }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="cliente">
+  <div class="app">
+
+    <aside class="vitrine">
+      <div class="logo">{{ INICIAIS_SALAO }}</div>
+      <p class="vitrine-nome">{{ NOME_SALAO }}</p>
+      <p class="vitrine-frase">{{ FRASE_SALAO }}</p>
+      <ul class="vantagens">
+        <li>Agende em menos de 1 minuto</li>
+        <li>Veja só os horários livres</li>
+        <li>Escolha sua profissional, se quiser</li>
+      </ul>
+      <p class="funcionamento">{{ FUNCIONAMENTO }}</p>
+    </aside>
+
+    <main class="cartao">
+      {% if passo %}
+      <ol class="progresso">
+        {% for rotulo in ["Você", "Serviço", "Horário", "Confirmar"] %}
+        <li class="{{ 'feito' if loop.index < passo }} {{ 'atual' if loop.index == passo }}">
+          <span class="bolinha">{{ "✓" if loop.index < passo else loop.index }}</span>
+          <span class="rotulo-passo">{{ rotulo }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+
+      {% block conteudo %}{% endblock %}
+    </main>
+
+  </div>
+</body>
+</html>

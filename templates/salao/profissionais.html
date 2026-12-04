@@ -1,0 +1,30 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Profissionais{% endblock %}
+{% block conteudo %}
+<header class="cabecalho">
+  <div>
+    <h1>Profissionais</h1>
+    <p class="subtitulo">Cada profissional atende uma área. O site distribui os horários entre elas.</p>
+  </div>
+  <a class="botao-principal compacto" href="{{ url_for('salao.nova_profissional') }}">+ Nova profissional</a>
+</header>
+
+<section class="bloco">
+  {% if profissionais %}
+  <div class="tabela-rolagem">
+  <table>
+    <tr><th>Nome</th><th>Área</th><th>Telefone</th></tr>
+    {% for p in profissionais %}
+    <tr>
+      <td>{{ p.nome }}</td>
+      <td><span class="etiqueta">{{ p.area }}</span></td>
+      <td>{{ p.telefone | telefone if p.telefone else "—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="vazio">Nenhuma profissional cadastrada ainda.</p>
+  {% endif %}
+</section>
+{% endblock %}
