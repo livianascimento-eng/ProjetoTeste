@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Agenda{% endblock %}
+{% block conteudo %}
+<h1>Agenda</h1>
+<p><a href="{{ url_for('novo_agendamento') }}">+ Novo agendamento</a></p>
+
+{% if agendamentos %}
+<table>
+  <tr>
+    <th>Quando</th><th>Cliente</th><th>Profissional</th>
+    <th>Serviços</th><th>Total</th><th>Status</th>
+  </tr>
+  {% for a in agendamentos %}
+  <tr>
+    <td>{{ a.data_hora_inicio | data_hora }}<br><small>até {{ a.data_hora_fim | hora }}</small></td>
+    <td>{{ a.cliente }}</td>
+    <td>{{ a.profissional }}</td>
+    <td>
+      {{ a.servicos or "—" }}
+      {% if a.observacoes %}<br><small>{{ a.observacoes }}</small>{% endif %}
+    </td>
+    <td>{{ (a.total_centavos or 0) | reais }}</td>
+    <td>
+      <span class="status status-{{ a.status }}">{{ a.status }}</span>
+      {% if a.status == "agendado" %}
+      <br>
+      <form method="post" action="{{ url_for('mudar_status', agendamento_id=a.id) }}">
+        <button name="status" value="concluido">Concluir</button>
+        <button name="status" value="faltou">Faltou</button>
+        <button name="status" value="cancelado">Cancelar</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Nenhum agendamento ainda.</p>
+{% endif %}
+{% endblock %}

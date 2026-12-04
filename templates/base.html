@@ -5,18 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Salão{% endblock %}</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
     nav a { margin-right: 1rem; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
     label { display: block; margin-top: 1rem; }
-    input, textarea { width: 100%; padding: .4rem; box-sizing: border-box; }
+    input, textarea, select { width: 100%; padding: .4rem; box-sizing: border-box; }
+    input[type="checkbox"] { width: auto; }
     button { margin-top: 1rem; padding: .5rem 1rem; }
+    td form { display: inline; }
+    td button { margin: 0 .2rem .2rem 0; padding: .2rem .5rem; }
     .erro { color: #b00020; }
+    .status { padding: .1rem .5rem; border-radius: 1rem; font-size: .85rem; }
+    .status-agendado  { background: #e3f2fd; }
+    .status-concluido { background: #e8f5e9; }
+    .status-cancelado { background: #eeeeee; }
+    .status-faltou    { background: #fdecea; }
   </style>
 </head>
 <body>
   <nav>
+    <a href="{{ url_for('listar_agendamentos') }}">Agenda</a>
     <a href="{{ url_for('listar_clientes') }}">Clientes</a>
     <a href="{{ url_for('listar_servicos') }}">Serviços</a>
     <a href="{{ url_for('listar_profissionais') }}">Profissionais</a>
