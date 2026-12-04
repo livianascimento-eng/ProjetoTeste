@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Salão{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    nav a { margin-right: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; }
+    label { display: block; margin-top: 1rem; }
+    input, textarea { width: 100%; padding: .4rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .5rem 1rem; }
+    .erro { color: #b00020; }
+  </style>
+</head>
+<body>
+  <nav><a href="{{ url_for('listar_clientes') }}">Clientes</a></nav>
+  <hr>
+  {% block conteudo %}{% endblock %}
+</body>
+</html>
