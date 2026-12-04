@@ -124,5 +124,44 @@ def novo_servico():
     return render_template("servicos/form.html", erro=erro, dados=dados)
 
 
+# ---------- Profissionais ----------
+
+@app.route("/profissionais")
+def listar_profissionais():
+    profissionais = get_db().execute(
+        "SELECT id, nome, especialidade, telefone "
+        "FROM profissionais WHERE ativo = 1 ORDER BY id"
+    ).fetchall()
+    return render_template("profissionais/lista.html", profissionais=profissionais)
+
+
+@app.route("/profissionais/novo", methods=["GET", "POST"])
+def novo_profissional():
+    erro = None
+    dados = {}
+
+    if request.method == "POST":
+        campos = ("nome", "especialidade", "telefone")
+        dados = {campo: request.form.get(campo, "").strip() for campo in campos}
+
+        if not dados["nome"]:
+            erro = "O nome é obrigatório."
+        else:
+            db = get_db()
+            db.execute(
+                "INSERT INTO profissionais (nome, especialidade, telefone) "
+                "VALUES (?, ?, ?)",
+                (
+                    dados["nome"],
+                    dados["especialidade"] or None,
+                    dados["telefone"] or None,
+                ),
+            )
+            db.commit()
+            return redirect(url_for("listar_profissionais"))
+
+    return render_template("profissionais/form.html", erro=erro, dados=dados)
+
+
 if __name__ == "__main__":
     app.run(debug=True)
