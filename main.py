@@ -14,7 +14,8 @@ def inicio():
 @app.route("/clientes")
 def listar_clientes():
     clientes = get_db().execute(
-      "SELECT id, nome, telefone, email FROM clientes ORDER BY id"
+        "SELECT id, nome, telefone, email FROM clientes ORDER BY id"
+    ).fetchall()
     return render_template("clientes/lista.html", clientes=clientes)
 
 
