@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Novo serviço{% endblock %}
+{% block conteudo %}
+<h1>Novo serviço</h1>
+
+{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+
+<form method="post">
+  <label>Nome *
+    <input name="nome" value="{{ dados.get('nome', '') }}" required>
+  </label>
+  <label>Descrição
+    <textarea name="descricao" rows="2">{{ dados.get('descricao', '') }}</textarea>
+  </label>
+  <label>Preço (R$) *
+    <input name="preco" placeholder="45,90" value="{{ dados.get('preco', '') }}" required>
+  </label>
+  <label>Duração (minutos) *
+    <input name="duracao" type="number" min="1" placeholder="40" value="{{ dados.get('duracao', '') }}" required>
+  </label>
+  <button type="submit">Salvar</button>
+  <a href="{{ url_for('listar_servicos') }}">Cancelar</a>
+</form>
+{% endblock %}
