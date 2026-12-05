@@ -2,6 +2,9 @@
 -- Datas sempre no formato 'AAAA-MM-DD HH:MM:SS' (ex.: '2026-12-04 14:30:00').
 -- Preços sempre em centavos (ex.: R$ 45,90 = 4590).
 -- Telefones guardados só com números (ex.: '92991234567').
+--
+-- Este arquivo cria o banco JÁ ATUALIZADO. Toda vez que entrar uma migração
+-- nova em migracoes/, ela também é copiada para cá e a versão no fim sobe.
 
 PRAGMA foreign_keys = ON;
 
@@ -48,6 +51,8 @@ CREATE TABLE IF NOT EXISTS agendamentos (
         CHECK (status IN ('agendado', 'concluido', 'cancelado', 'faltou')),
     observacoes      TEXT,
     criado_em        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    origem           TEXT    NOT NULL DEFAULT 'site'
+        CHECK (origem IN ('site', 'recepcao')),
     CHECK (data_hora_fim > data_hora_inicio)
 );
 
@@ -65,3 +70,6 @@ CREATE INDEX IF NOT EXISTS idx_agendamentos_profissional_inicio
 
 CREATE INDEX IF NOT EXISTS idx_agendamentos_cliente
     ON agendamentos (cliente_id);
+
+-- Versão do banco = número da última migração em migracoes/
+PRAGMA user_version = 1;

@@ -1,0 +1,116 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Novo agendamento{% endblock %}
+{% block conteudo %}
+<style>
+  /* Estilos só desta tela */
+  .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 1rem; align-items: end; }
+  .filtros .campo { margin: 0; }
+  .grade-recepcao { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .5rem; }
+  .grade-recepcao .horario.escolhido { background: var(--rosa-escuro); border-color: var(--rosa-escuro); color: #fff; }
+  .escolha { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: .8rem 1rem; margin-bottom: 1.25rem;
+             border-radius: 12px; background: var(--rosa-claro); }
+  .escolha strong { color: var(--rosa-mais-escuro); }
+  @media (max-width: 860px) { .filtros { grid-template-columns: 1fr 1fr; } }
+</style>
+
+<header class="cabecalho">
+  <div>
+    <a class="voltar" href="{{ url_for('salao.agenda', data=dia.isoformat()) }}">← Voltar para a agenda</a>
+    <h1>Novo agendamento</h1>
+    <p class="subtitulo">Para clientes que marcaram pelo WhatsApp, telefone ou no balcão.</p>
+  </div>
+</header>
+
+{# ---------- 1. Serviço, dia e profissional ---------- #}
+<section class="bloco">
+  <form method="get" class="filtros">
+    <label class="campo"><span>Serviço</span>
+      <select name="servico" onchange="this.form.submit()" required>
+        <option value="">Escolha...</option>
+        {% for area in areas %}
+        <optgroup label="{{ area }}">
+          {% for s in servicos if s.area == area %}
+          <option value="{{ s.id }}" {{ 'selected' if servico and servico.id == s.id }}>
+            {{ s.nome }} · {{ s.duracao_minutos }} min · {{ s.preco_centavos | reais }}
+          </option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo"><span>Dia</span>
+      <input type="date" name="data" value="{{ dia.isoformat() }}" min="{{ hoje.isoformat() }}" onchange="this.form.submit()">
+    </label>
+    <label class="campo"><span>Profissional</span>
+      <select name="profissional" onchange="this.form.submit()" {{ 'disabled' if not servico }}>
+        <option value="">Automático</option>
+        {% for p in profissionais %}
+        <option value="{{ p.id }}" {{ 'selected' if preferida and preferida.id == p.id }}>{{ p.nome }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="botao-principal compacto">Ver horários</button>
+  </form>
+</section>
+
+{# ---------- 2. Horários livres ---------- #}
+{% if servico %}
+<section class="bloco">
+  <h2>Horários livres · {{ dia | dia_por_extenso }}</h2>
+  {% if dia < hoje %}
+    <p class="vazio">Esse dia já passou.</p>
+  {% elif not profissionais %}
+    <p class="vazio">Nenhuma profissional ativa atende {{ servico.area }}.</p>
+  {% elif horarios %}
+    <div class="grade-recepcao">
+      {% for h in horarios %}
+      <a class="horario {{ 'escolhido' if h == hora }}"
+         href="{{ url_for('salao.novo_agendamento', servico=servico.id, data=dia.isoformat(), profissional=preferida.id if preferida else None, hora=h) }}#dados">{{ h }}</a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="vazio">Nenhum horário livre nesse dia{% if preferida %} com {{ preferida.nome }}{% endif %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ---------- 3. Dados da cliente ---------- #}
+{% if servico and (hora or erro) %}
+<section class="bloco bloco-form" id="dados">
+  <h2>Dados da cliente</h2>
+  {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+
+  {% if hora %}
+  <div class="escolha">
+    <strong>{{ servico.nome }}</strong>
+    <span>{{ dia | dia_curto }}, {{ dia.strftime('%d/%m') }} às {{ hora }}</span>
+    <span>{{ "com " ~ preferida.nome if preferida else "profissional automática" }}</span>
+  </div>
+
+  <form method="post" class="formulario">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="servico" value="{{ servico.id }}">
+    <input type="hidden" name="data" value="{{ dia.isoformat() }}">
+    <input type="hidden" name="profissional" value="{{ preferida.id if preferida }}">
+    <input type="hidden" name="hora" value="{{ hora }}">
+
+    <div class="campos-lado">
+      <label class="campo"><span>Nome</span>
+        <input name="nome" value="{{ nome }}" required autofocus>
+      </label>
+      <label class="campo"><span>Telefone (WhatsApp)</span>
+        <input name="telefone" type="tel" value="{{ telefone }}" placeholder="(92) 99123-4567" required>
+      </label>
+    </div>
+    <label class="campo"><span>Observações (opcional)</span>
+      <input name="observacoes" value="{{ observacoes }}" placeholder="Ex.: cliente prefere esmalte nude">
+    </label>
+    <div class="acoes-form">
+      <button type="submit" class="botao-principal compacto">Agendar</button>
+      <a class="botao-texto" href="{{ url_for('salao.agenda', data=dia.isoformat()) }}">Cancelar</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

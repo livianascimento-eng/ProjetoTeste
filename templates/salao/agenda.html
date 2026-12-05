@@ -13,6 +13,7 @@
     <form method="get" class="escolher-dia">
       <input type="date" name="data" value="{{ dia.isoformat() }}" onchange="this.form.submit()" aria-label="Escolher dia">
     </form>
+    <a class="botao-principal compacto" href="{{ url_for('salao.novo_agendamento', data=dia.isoformat() if dia >= hoje else hoje.isoformat()) }}">+ Novo agendamento</a>
   </div>
 </header>
 
@@ -30,7 +31,7 @@
     <li>
       <span class="etiqueta-novo">Novo</span>
       <strong>{{ a.cliente }}</strong>
-      <span>{{ a.servicos }} com {{ a.profissional }}</span>
+      <span>{{ a.servicos or "Serviço" }} com {{ a.profissional }}</span>
       <a href="{{ url_for('salao.agenda', data=a.data_hora_inicio[:10]) }}">{{ a.data_hora_inicio | data_hora }}</a>
     </li>
     {% endfor %}
@@ -46,7 +47,7 @@
     {% for a in agendamentos %}
     <tr class="linha-{{ a.status }}">
       <td class="col-hora"><strong>{{ a.data_hora_inicio | hora }}</strong><small>até {{ a.data_hora_fim | hora }}</small></td>
-      <td>{{ a.cliente }}<small>{{ a.telefone | telefone }}</small></td>
+      <td>{{ a.cliente }}<small>{{ a.telefone | telefone }} · {{ "pelo site" if a.origem == "site" else "pela recepção" }}</small></td>
       <td>{{ a.servicos or "—" }}</td>
       <td>{{ a.profissional }}</td>
       <td class="col-valor">{{ a.total_centavos | reais }}</td>
@@ -54,7 +55,7 @@
         <span class="status status-{{ a.status }}">{{ {"agendado": "Agendado", "concluido": "Concluído", "cancelado": "Cancelado", "faltou": "Faltou"}[a.status] }}</span>
         {% if a.status == "agendado" %}
         <form method="post" action="{{ url_for('salao.mudar_status', agendamento_id=a.id) }}" class="acoes">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button name="status" value="concluido">Concluir</button>
           <button name="status" value="faltou">Faltou</button>
           <button name="status" value="cancelado">Cancelar</button>

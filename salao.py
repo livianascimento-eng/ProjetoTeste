@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
+from agenda import escolher_profissional, horarios_livres
 from config import AREAS, SENHA_SALAO_HASH
 from db import get_db
 from extensoes import limiter
@@ -47,7 +48,7 @@ def sair():
 # ---------- Agenda ----------
 
 CONSULTA_AGENDAMENTOS = """
-    SELECT a.id, a.data_hora_inicio, a.data_hora_fim, a.status, a.criado_em,
+    SELECT a.id, a.data_hora_inicio, a.data_hora_fim, a.status, a.criado_em, a.origem,
            c.nome AS cliente, c.telefone,
            p.nome AS profissional,
            GROUP_CONCAT(s.nome, ', ') AS servicos,
@@ -74,11 +75,11 @@ def agenda():
         (inicio_dia.strftime(FORMATO_BANCO), fim_dia.strftime(FORMATO_BANCO)),
     ).fetchall()
 
-    # Agendamentos que chegaram pelo site nas últimas 24 horas (de qualquer dia)
+    # Agendamentos que as clientes marcaram pelo site nas últimas 24 horas (de qualquer dia)
     limite_novos = (datetime.now() - timedelta(hours=24)).strftime(FORMATO_BANCO)
     novos = db.execute(
         CONSULTA_AGENDAMENTOS
-        + " WHERE a.criado_em >= ? AND a.status = 'agendado'"
+        + " WHERE a.criado_em >= ? AND a.status = 'agendado' AND a.origem = 'site'"
         + " GROUP BY a.id ORDER BY a.criado_em DESC",
         (limite_novos,),
     ).fetchall()
@@ -100,6 +101,106 @@ def agenda():
         agendamentos=do_dia,
         novos=novos,
         resumo=resumo,
+    )
+
+
+@bp.route("/agenda/novo", methods=["GET", "POST"])
+def novo_agendamento():
+    """Agendamento feito pela recepção: só nome e telefone, sem conta.
+    Usa as mesmas regras de horário livre do site."""
+    db = get_db()
+    form = request.form if request.method == "POST" else request.args
+
+    servicos = db.execute(
+        "SELECT id, nome, area, preco_centavos, duracao_minutos "
+        "FROM servicos WHERE ativo = 1 ORDER BY area, nome"
+    ).fetchall()
+    servico = next((s for s in servicos if str(s["id"]) == form.get("servico")), None)
+
+    dia = ler_data(form.get("data")) or date.today()
+
+    profissionais = []
+    preferida = None
+    horarios = []
+    if servico:
+        profissionais = db.execute(
+            "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ? ORDER BY nome",
+            (servico["area"],),
+        ).fetchall()
+        preferida = next(
+            (p for p in profissionais if str(p["id"]) == form.get("profissional")), None
+        )
+        if dia >= date.today():
+            horarios = horarios_livres(db, servico, dia, preferida["id"] if preferida else None)
+
+    hora = form.get("hora") if form.get("hora") in horarios else None
+    nome = form.get("nome", "").strip()
+    telefone = form.get("telefone", "")
+    observacoes = form.get("observacoes", "").strip()
+    erro = None
+
+    if request.method == "POST":
+        numeros = so_numeros(telefone)
+        if not hora:
+            erro = "Esse horário não está mais livre. Escolha outro."
+        elif not nome:
+            erro = "Digite o nome da cliente."
+        elif len(numeros) not in (10, 11):
+            erro = "Digite o telefone com DDD. Ex.: (92) 99123-4567"
+        else:
+            inicio = datetime.combine(dia, datetime.strptime(hora, "%H:%M").time())
+            profissional = escolher_profissional(
+                db, servico, inicio, preferida["id"] if preferida else None
+            )
+            if profissional is None:
+                erro = "Esse horário não está mais livre. Escolha outro."
+            else:
+                # Mesma cliente = mesmo telefone. Se não existir, cadastra sem e-mail.
+                cliente = db.execute(
+                    "SELECT id FROM clientes WHERE telefone = ?", (numeros,)
+                ).fetchone()
+                if cliente:
+                    cliente_id = cliente["id"]
+                else:
+                    cliente_id = db.execute(
+                        "INSERT INTO clientes (nome, telefone) VALUES (?, ?)", (nome, numeros)
+                    ).lastrowid
+
+                fim = inicio + timedelta(minutes=servico["duracao_minutos"])
+                agendamento_id = db.execute(
+                    "INSERT INTO agendamentos (cliente_id, profissional_id, data_hora_inicio, "
+                    "data_hora_fim, observacoes, origem) VALUES (?, ?, ?, ?, ?, 'recepcao')",
+                    (
+                        cliente_id,
+                        profissional["id"],
+                        inicio.strftime(FORMATO_BANCO),
+                        fim.strftime(FORMATO_BANCO),
+                        observacoes or None,
+                    ),
+                ).lastrowid
+                db.execute(
+                    "INSERT INTO agendamento_servicos "
+                    "(agendamento_id, servico_id, preco_cobrado_centavos) VALUES (?, ?, ?)",
+                    (agendamento_id, servico["id"], servico["preco_centavos"]),
+                )
+                db.commit()
+                return redirect(url_for("salao.agenda", data=dia.isoformat()))
+
+    return render_template(
+        "salao/novo_agendamento.html",
+        servicos=servicos,
+        areas=[a for a in AREAS if any(s["area"] == a for s in servicos)],
+        servico=servico,
+        dia=dia,
+        hoje=date.today(),
+        profissionais=profissionais,
+        preferida=preferida,
+        horarios=horarios,
+        hora=hora,
+        nome=nome,
+        telefone=telefone,
+        observacoes=observacoes,
+        erro=erro,
     )
 
 
