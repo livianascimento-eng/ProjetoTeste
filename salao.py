@@ -1,5 +1,4 @@
 """Sistema interno do salão. Tudo aqui exige senha."""
-
 import sqlite3
 from datetime import date, datetime, timedelta
 
@@ -8,6 +7,7 @@ from werkzeug.security import check_password_hash
 
 from config import AREAS, SENHA_SALAO_HASH
 from db import get_db
+from extensoes import limiter
 from formatos import FORMATO_BANCO, converter_preco, ler_data, so_numeros
 
 bp = Blueprint("salao", __name__, url_prefix="/salao")
@@ -25,11 +25,12 @@ def exigir_login():
 # ---------- Login ----------
 
 @bp.route("/entrar", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])  # no máximo 5 tentativas por minuto
 def login():
     erro = None
     if request.method == "POST":
         senha = request.form.get("senha", "")
-              # Embaralha a senha digitada do mesmo jeito e compara com o hash guardado
+        # Embaralha a senha digitada do mesmo jeito e compara com o hash guardado
         if check_password_hash(SENHA_SALAO_HASH, senha):
             session["salao_logado"] = True
             return redirect(url_for("salao.agenda"))
