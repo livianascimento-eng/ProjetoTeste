@@ -4,6 +4,7 @@
 - salao.py   -> sistema interno do salão, com senha (http://127.0.0.1:5000/salao)
 """
 from flask import Flask
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import formatos
 from cliente import bp as cliente_bp
@@ -14,6 +15,7 @@ from salao import bp as salao_bp
 app = Flask(__name__)
 app.config["SECRET_KEY"] = SECRET_KEY  # necessário para usar a "session"
 app.teardown_appcontext(close_db)
+CSRFProtect(app)  # exige o código secreto (csrf_token) em todo formulário POST
 
 app.register_blueprint(cliente_bp)
 app.register_blueprint(salao_bp)
@@ -33,6 +35,13 @@ def variaveis_globais():
         "INICIAIS_SALAO": iniciais,
         "FUNCIONAMENTO": formatos.texto_funcionamento(),
     }
+
+
+@app.errorhandler(CSRFError)
+def erro_csrf(erro):
+    """Formulário sem o código secreto (ou página aberta há muito tempo)."""
+    return "A página expirou. Volte, aperte F5 e tente de novo.", 400
+
 
 if __name__ == "__main__":
     print("Site da cliente:  http://127.0.0.1:5000")
