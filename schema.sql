@@ -71,5 +71,20 @@ CREATE INDEX IF NOT EXISTS idx_agendamentos_profissional_inicio
 CREATE INDEX IF NOT EXISTS idx_agendamentos_cliente
     ON agendamentos (cliente_id);
 
+-- Bloqueios pontuais (folga, médico, férias, feriado). profissional_id NULL = todas.
+CREATE TABLE IF NOT EXISTS bloqueios (
+    id              INTEGER PRIMARY KEY,
+    profissional_id INTEGER REFERENCES profissionais(id) ON DELETE CASCADE,
+    inicio          TEXT    NOT NULL
+        CHECK (inicio GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]'),
+    fim             TEXT    NOT NULL
+        CHECK (fim    GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]'),
+    motivo          TEXT    NOT NULL CHECK (length(trim(motivo)) > 0),
+    criado_em       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    CHECK (fim > inicio)
+);
+
+CREATE INDEX IF NOT EXISTS idx_bloqueios_periodo ON bloqueios (inicio, fim);
+
 -- Versão do banco = número da última migração em migracoes/
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;

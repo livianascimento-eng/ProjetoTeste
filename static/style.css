@@ -787,3 +787,22 @@ tr:hover td { background: #fffafa; }
 }
 .acoes-cartao { display: flex; flex-wrap: wrap; gap: .5rem; }
 .acoes-cartao button { cursor: pointer; font: inherit; font-weight: 700; }
+
+/* Almoço e bloqueios na grade: cinza listrado */
+.grade-pausa {
+  z-index: 1;
+  margin: 2px 4px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 8px;
+  background: repeating-linear-gradient(135deg, #f1ecea 0 8px, #e8e1df 8px 16px);
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+.grade-bloqueio { cursor: pointer; }
+.grade-bloqueio:hover { filter: brightness(.96); }

@@ -94,6 +94,18 @@
       </button>
       {% endfor %}
 
+      {# Almoço do salão: ocupa todas as colunas #}
+      {% if linhas_almoco %}
+      <div class="grade-pausa" style="grid-row: {{ linhas_almoco[0] }} / {{ linhas_almoco[1] }}; grid-column: 2 / -1;">Almoço</div>
+      {% endif %}
+
+      {# Bloqueios (folga, médico, feriado...) #}
+      {% for g in bloqueios_grade %}
+      <button type="button" class="grade-pausa grade-bloqueio"
+              style="grid-row: {{ g.linha_inicio }} / {{ g.linha_fim }}; grid-column: {{ g.coluna }};"
+              onclick="document.getElementById('bl-{{ g.b.id }}').showModal()">{{ g.b.motivo }}</button>
+      {% endfor %}
+
       {# Linha vermelha da hora atual #}
       {% if linha_agora is not none %}
       <div class="linha-agora" style="top: calc(52px + {{ linha_agora }} * var(--linha));"></div>
@@ -120,6 +132,24 @@
   </ul>
 </section>
 {% endif %}
+
+{# Cartãozinho de cada bloqueio #}
+{% for g in bloqueios_grade %}
+{% set b = g.b %}
+<dialog id="bl-{{ b.id }}" class="cartao-atendimento">
+  <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+  <span class="status status-cancelado">Bloqueio</span>
+  <h3>{{ b.motivo }}</h3>
+  <dl class="resumo">
+    <div><dt>Quem</dt><dd>{{ b.profissional or "Todas as profissionais" }}</dd></div>
+    <div><dt>Quando</dt><dd>{{ b.inicio | periodo(b.fim) }}</dd></div>
+  </dl>
+  <form method="post" action="{{ url_for('salao.remover_bloqueio', bloqueio_id=b.id) }}" class="acoes-cartao">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="botao-secundario" onclick='return confirm({{ ("Remover o bloqueio \"" ~ b.motivo ~ "\"?") | tojson }})'>Remover bloqueio</button>
+  </form>
+</dialog>
+{% endfor %}
 
 {# Cartãozinho de cada atendimento (abre ao clicar no bloco) #}
 {% for b in blocos %}

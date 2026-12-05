@@ -25,6 +25,7 @@
         <a href="{{ url_for('salao.clientes') }}" class="{{ 'ativo' if pagina == 'salao.clientes' }}">Clientes</a>
         <a href="{{ url_for('salao.servicos') }}" class="{{ 'ativo' if 'servico' in pagina }}">Serviços</a>
         <a href="{{ url_for('salao.profissionais') }}" class="{{ 'ativo' if 'profissiona' in pagina }}">Profissionais</a>
+        <a href="{{ url_for('salao.bloqueios') }}" class="{{ 'ativo' if 'bloqueio' in pagina }}">Bloqueios</a>
       </nav>
       <a class="sair" href="{{ url_for('salao.sair') }}">Sair</a>
     </aside>

@@ -24,7 +24,7 @@ app.register_blueprint(cliente_bp)
 app.register_blueprint(salao_bp)
 
 # Filtros usados nos templates: {{ valor | reais }}, {{ dia | dia_curto }} ...
-for nome in ("reais", "data_hora", "hora", "dia_curto", "dia_por_extenso", "telefone"):
+for nome in ("reais", "data_hora", "hora", "dia_curto", "dia_por_extenso", "telefone", "periodo"):
     app.add_template_filter(getattr(formatos, nome), nome)
 
 

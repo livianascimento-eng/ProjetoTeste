@@ -1,9 +1,9 @@
 """Funções que transformam dados para mostrar na tela (e o contrário)."""
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from config import ABERTURA, DIAS_FUNCIONAMENTO, FECHAMENTO
+from config import HORARIOS
 
 FORMATO_BANCO = "%Y-%m-%d %H:%M:%S"
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -32,6 +32,22 @@ def data_hora(valor):
 def hora(valor):
     """'2026-12-05 14:40:00' -> '14:40'"""
     return para_datetime(valor).strftime("%H:%M")
+
+
+def periodo(inicio, fim):
+    """Descreve um bloqueio de um jeito fácil de ler:
+    dias inteiros  -> '09/12 (dia inteiro)'  ou  '15/01 a 30/01'
+    mesmo dia      -> '07/12 · 15:00 às 17:00'
+    outros casos   -> '07/12 15:00 até 08/12 10:00'"""
+    inicio, fim = para_datetime(inicio), para_datetime(fim)
+    if inicio.time() == fim.time() == datetime.min.time():
+        ultimo_dia = (fim - timedelta(days=1)).date()
+        if ultimo_dia == inicio.date():
+            return f"{inicio:%d/%m} (dia inteiro)"
+        return f"{inicio:%d/%m} a {ultimo_dia:%d/%m}"
+    if inicio.date() == fim.date():
+        return f"{inicio:%d/%m} · {inicio:%H:%M} às {fim:%H:%M}"
+    return f"{inicio:%d/%m %H:%M} até {fim:%d/%m %H:%M}"
 
 
 def dia_curto(dia):
@@ -81,14 +97,27 @@ def ler_data(texto):
 
 
 def texto_funcionamento():
-    """Monta algo como 'Seg a Sáb · 9h às 18h' a partir do config."""
-    dias = sorted(DIAS_FUNCIONAMENTO)
-    if dias == list(range(dias[0], dias[-1] + 1)):
-        texto_dias = f"{DIAS_CURTOS[dias[0]].capitalize()} a {DIAS_CURTOS[dias[-1]].capitalize()}"
-    else:
-        texto_dias = ", ".join(DIAS_CURTOS[d].capitalize() for d in dias)
+    """Monta algo como 'Seg a Sex 8h–18h · Sáb 8h–14h' a partir do config."""
 
     def h(t):
         return f"{t.hour}h" if t.minute == 0 else f"{t.hour}h{t.minute:02d}"
 
-    return f"{texto_dias} · {h(ABERTURA)} às {h(FECHAMENTO)}"
+    # Junta dias seguidos que têm o mesmo horário: seg, ter, qua... -> "Seg a Sex"
+    grupos = []
+    for dia in range(7):
+        horario = HORARIOS.get(dia)
+        if horario is None:
+            continue
+        if grupos and grupos[-1]["horario"] == horario and grupos[-1]["ultimo"] == dia - 1:
+            grupos[-1]["ultimo"] = dia
+        else:
+            grupos.append({"primeiro": dia, "ultimo": dia, "horario": horario})
+
+    partes = []
+    for g in grupos:
+        nome = DIAS_CURTOS[g["primeiro"]].capitalize()
+        if g["ultimo"] != g["primeiro"]:
+            nome += f" a {DIAS_CURTOS[g['ultimo']].capitalize()}"
+        abre, fecha = g["horario"]
+        partes.append(f"{nome} {h(abre)}–{h(fecha)}")
+    return " · ".join(partes)

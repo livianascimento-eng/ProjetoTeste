@@ -12,10 +12,21 @@ FRASE_SALAO = "Beleza com hora marcada."
 # Áreas de atendimento. Cada profissional e cada serviço pertencem a uma delas.
 AREAS = ["Cabelo", "Unhas", "Depilação", "Sobrancelha", "Maquiagem"]
 
-# Horário de funcionamento (igual para todas as profissionais)
-DIAS_FUNCIONAMENTO = {0, 1, 2, 3, 4, 5}  # 0 = segunda ... 5 = sábado, 6 = domingo
-ABERTURA = time(9, 0)
-FECHAMENTO = time(18, 0)
+# Horário de funcionamento por dia da semana (igual para todas as profissionais).
+# 0 = segunda, 1 = terça ... 5 = sábado, 6 = domingo. None = fechado.
+HORARIOS = {
+    0: (time(8, 0), time(18, 0)),
+    1: (time(8, 0), time(18, 0)),
+    2: (time(8, 0), time(18, 0)),
+    3: (time(8, 0), time(18, 0)),
+    4: (time(8, 0), time(18, 0)),
+    5: (time(8, 0), time(14, 0)),
+    6: None,
+}
+
+# Pausa de almoço (igual para todas). Nenhum horário é oferecido nesse intervalo.
+ALMOCO = (time(12, 0), time(13, 0))
+DIAS_COM_ALMOCO = {0, 1, 2, 3, 4}  # sábado fecha às 14h, então não tem almoço
 
 INTERVALO_MINUTOS = 30  # de quanto em quanto tempo os horários aparecem
 DIAS_A_FRENTE = 14      # até quantos dias no futuro dá para agendar

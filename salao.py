@@ -2,16 +2,18 @@
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from agenda import escolher_profissional, horarios_livres
-from config import (
-    ABERTURA, AREAS, DIAS_FUNCIONAMENTO, FECHAMENTO, INTERVALO_MINUTOS, SENHA_SALAO_HASH,
+from agenda import (
+    almoco_do_dia, bloqueios_do_dia, escolher_profissional, horario_do_dia, horarios_livres,
 )
+from config import ALMOCO, AREAS, DIAS_COM_ALMOCO, INTERVALO_MINUTOS, SENHA_SALAO_HASH
 from db import get_db
 from extensoes import limiter
-from formatos import FORMATO_BANCO, converter_preco, ler_data, so_numeros
+from formatos import (
+    FORMATO_BANCO, converter_preco, ler_data, so_numeros, telefone, texto_funcionamento,
+)
 
 bp = Blueprint("salao", __name__, url_prefix="/salao")
 
@@ -124,8 +126,10 @@ def agenda():
     ]
     coluna_de = {p["id"]: indice + 2 for indice, p in enumerate(profissionais)}  # coluna 1 = horários
 
-    abertura = datetime.combine(dia, ABERTURA)
-    fechamento = datetime.combine(dia, FECHAMENTO)
+    horario = horario_do_dia(dia)
+    aberto = horario is not None
+    # Dia fechado: monta a grade com o horário de segunda só para mostrar algo vazio
+    abertura, fechamento = horario or horario_do_dia(dia - timedelta(days=dia.weekday()))
     total_linhas = int((fechamento - abertura).total_seconds() // 60 // ALTURA_LINHA_MIN)
 
     def linha(momento):
@@ -133,22 +137,38 @@ def agenda():
         minutos = (momento - abertura).total_seconds() / 60
         return int(max(0, min(total_linhas, minutos // ALTURA_LINHA_MIN))) + 2
 
+    def posicao(inicio, fim):
+        return linha(inicio), max(linha(fim), linha(inicio) + 1)
+
     blocos = []
     for a in ativos:
         if a["profissional_id"] not in coluna_de:
             continue  # profissional escondida pelo filtro de área
         inicio = datetime.strptime(a["data_hora_inicio"], FORMATO_BANCO)
         fim = datetime.strptime(a["data_hora_fim"], FORMATO_BANCO)
-        blocos.append({
-            "a": a,
-            "coluna": coluna_de[a["profissional_id"]],
-            "linha_inicio": linha(inicio),
-            "linha_fim": max(linha(fim), linha(inicio) + 1),
-        })
+        linha_inicio, linha_fim = posicao(inicio, fim)
+        blocos.append({"a": a, "coluna": coluna_de[a["profissional_id"]],
+                       "linha_inicio": linha_inicio, "linha_fim": linha_fim})
+
+    # Bloqueios e almoço: blocos cinza. Sem profissional = ocupa todas as colunas.
+    bloqueios_grade = []
+    for b in bloqueios_do_dia(db, dia):
+        if b["profissional_id"] is not None and b["profissional_id"] not in coluna_de:
+            continue
+        inicio = max(datetime.strptime(b["inicio"], FORMATO_BANCO), abertura)
+        fim = min(datetime.strptime(b["fim"], FORMATO_BANCO), fechamento)
+        if fim <= inicio:
+            continue  # bloqueio fora do horário do salão nesse dia
+        linha_inicio, linha_fim = posicao(inicio, fim)
+        coluna = f"{coluna_de[b['profissional_id']]}" if b["profissional_id"] else "2 / -1"
+        bloqueios_grade.append({"b": b, "coluna": coluna,
+                                "linha_inicio": linha_inicio, "linha_fim": linha_fim})
+
+    almoco = almoco_do_dia(dia) if aberto else None
+    linhas_almoco = posicao(*almoco) if almoco else None
 
     # Faixas de horário (de INTERVALO_MINUTOS em INTERVALO_MINUTOS) para o rótulo e o clique
     agora = datetime.now()
-    aberto = dia.weekday() in DIAS_FUNCIONAMENTO
     linhas_por_faixa = INTERVALO_MINUTOS // ALTURA_LINHA_MIN
     faixas = []
     momento = abertura
@@ -181,6 +201,8 @@ def agenda():
         total_linhas=total_linhas,
         linha_agora=linha_agora,
         aberto=aberto,
+        bloqueios_grade=bloqueios_grade,
+        linhas_almoco=linhas_almoco,
         fora_da_grade=[a for a in do_dia if a["status"] in ("cancelado", "faltou")],
     )
 
@@ -412,3 +434,109 @@ def nova_profissional():
             return redirect(url_for("salao.profissionais"))
 
     return render_template("salao/profissional_form.html", erro=erro, dados=dados, areas=AREAS)
+
+
+# ---------- Bloqueios (folga, médico, férias, feriado) ----------
+
+@bp.route("/bloqueios", methods=["GET", "POST"])
+def bloqueios():
+    db = get_db()
+    profissionais = db.execute(
+        "SELECT id, nome, area FROM profissionais WHERE ativo = 1 ORDER BY nome"
+    ).fetchall()
+    erro = None
+    dados = {"dia_inteiro": "1"}
+
+    if request.method == "POST":
+        campos = ("profissional", "data_inicio", "data_fim", "hora_inicio", "hora_fim", "motivo")
+        dados = {campo: request.form.get(campo, "").strip() for campo in campos}
+        dados["dia_inteiro"] = request.form.get("dia_inteiro", "")
+
+        data_inicio = ler_data(dados["data_inicio"])
+        data_fim = ler_data(dados["data_fim"]) or data_inicio
+        profissional = next((p for p in profissionais if str(p["id"]) == dados["profissional"]), None)
+
+        inicio = fim = None
+        if data_inicio and dados["dia_inteiro"]:
+            inicio = datetime.combine(data_inicio, datetime.min.time())
+            fim = datetime.combine(data_fim, datetime.min.time()) + timedelta(days=1)
+        elif data_inicio:
+            try:
+                inicio = datetime.combine(data_inicio, datetime.strptime(dados["hora_inicio"], "%H:%M").time())
+                fim = datetime.combine(data_fim, datetime.strptime(dados["hora_fim"], "%H:%M").time())
+            except ValueError:
+                pass
+
+        if dados["profissional"] not in ("", "todas") and profissional is None:
+            erro = "Escolha a profissional."
+        elif not data_inicio:
+            erro = "Informe a data."
+        elif inicio is None:
+            erro = "Informe o horário de início e de fim."
+        elif fim <= inicio:
+            erro = "O fim precisa ser depois do início."
+        elif data_inicio < date.today():
+            erro = "Não dá para bloquear um dia que já passou."
+        elif not dados["motivo"]:
+            erro = "Escreva o motivo (ex.: Médico, Folga, Feriado)."
+        else:
+            db.execute(
+                "INSERT INTO bloqueios (profissional_id, inicio, fim, motivo) VALUES (?, ?, ?, ?)",
+                (profissional["id"] if profissional else None,
+                 inicio.strftime(FORMATO_BANCO), fim.strftime(FORMATO_BANCO), dados["motivo"]),
+            )
+            db.commit()
+
+            # Avisa (sem cancelar) se já existem clientes marcadas nesse período
+            filtro = "AND a.profissional_id = ?" if profissional else ""
+            parametros = [fim.strftime(FORMATO_BANCO), inicio.strftime(FORMATO_BANCO)]
+            if profissional:
+                parametros.append(profissional["id"])
+            conflitos = db.execute(
+                f"""
+                SELECT a.data_hora_inicio, c.nome AS cliente, c.telefone, p.nome AS profissional
+                FROM agendamentos a
+                JOIN clientes c ON c.id = a.cliente_id
+                JOIN profissionais p ON p.id = a.profissional_id
+                WHERE a.status = 'agendado' AND a.data_hora_inicio < ? AND a.data_hora_fim > ? {filtro}
+                ORDER BY a.data_hora_inicio
+                """,
+                parametros,
+            ).fetchall()
+            for c in conflitos:
+                momento = datetime.strptime(c["data_hora_inicio"], FORMATO_BANCO)
+                flash(
+                    f"{c['cliente']} ({telefone(c['telefone'])}) tem horário "
+                    f"{momento.strftime('%d/%m às %H:%M')} com {c['profissional']}."
+                )
+            return redirect(url_for("salao.bloqueios"))
+
+    futuros = db.execute(
+        """
+        SELECT b.id, b.inicio, b.fim, b.motivo, p.nome AS profissional
+        FROM bloqueios b
+        LEFT JOIN profissionais p ON p.id = b.profissional_id
+        WHERE b.fim > ?
+        ORDER BY b.inicio
+        """,
+        (datetime.now().strftime(FORMATO_BANCO),),
+    ).fetchall()
+
+    return render_template(
+        "salao/bloqueios.html",
+        profissionais=profissionais,
+        futuros=futuros,
+        erro=erro,
+        dados=dados,
+        hoje=date.today(),
+        funcionamento=texto_funcionamento(),
+        almoco=ALMOCO if DIAS_COM_ALMOCO else None,
+    )
+
+
+@bp.route("/bloqueios/<int:bloqueio_id>/remover", methods=["POST"])
+def remover_bloqueio(bloqueio_id):
+    db = get_db()
+    db.execute("DELETE FROM bloqueios WHERE id = ?", (bloqueio_id,))
+    db.commit()
+    return redirect(request.referrer or url_for("salao.bloqueios"))

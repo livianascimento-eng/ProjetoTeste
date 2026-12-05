@@ -1,0 +1,118 @@
+{% extends "salao/base.html" %}
+{% block titulo %}Bloqueios{% endblock %}
+{% block conteudo %}
+<style>
+  .grade-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .grade-form .inteira { grid-column: 1 / -1; }
+  .marcar { display: flex; align-items: center; gap: .5rem; margin-bottom: 1.1rem; font-weight: 700; color: var(--texto-suave); }
+  .marcar input { width: auto; min-height: auto; accent-color: var(--rosa-escuro); }
+  .aviso-conflito { background: #fff6e5; border-left: 4px solid var(--dourado); border-radius: 10px; padding: .9rem 1.1rem; margin-bottom: 1.5rem; }
+  .aviso-conflito ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+  .info-horario { color: var(--texto-suave); margin: 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) { .grade-form { grid-template-columns: 1fr; } }
+</style>
+
+<header class="cabecalho">
+  <div>
+    <h1>Bloqueios</h1>
+    <p class="subtitulo">Folgas, médico, férias e feriados. Nesses períodos ninguém consegue agendar.</p>
+  </div>
+</header>
+
+{% with avisos = get_flashed_messages() %}
+{% if avisos %}
+<div class="aviso-conflito">
+  <strong>Bloqueio criado. Atenção: já existem clientes marcadas nesse período.</strong>
+  Elas <strong>não</strong> foram canceladas. Combine com elas pelo WhatsApp e, se precisar, cancele pela agenda.
+  <ul>{% for aviso in avisos %}<li>{{ aviso }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endwith %}
+
+<section class="bloco">
+  <h2>Horário do salão</h2>
+  <p class="info-horario">
+    {{ funcionamento }}{% if almoco %} · almoço das {{ almoco[0].strftime('%H:%M') }} às {{ almoco[1].strftime('%H:%M') }}{% endif %}.
+    Para mudar, edite o <code>config.py</code>.
+  </p>
+</section>
+
+<section class="bloco bloco-form">
+  <h2>Novo bloqueio</h2>
+  {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+  <form method="post" class="formulario grade-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label class="campo inteira"><span>Quem</span>
+      <select name="profissional">
+        <option value="todas">Todas as profissionais (ex.: feriado)</option>
+        {% for p in profissionais %}
+        <option value="{{ p.id }}" {{ 'selected' if dados.get('profissional') == p.id|string }}>{{ p.nome }} · {{ p.area }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="campo"><span>De (data)</span>
+      <input type="date" name="data_inicio" min="{{ hoje.isoformat() }}" value="{{ dados.get('data_inicio', '') }}" required>
+    </label>
+    <label class="campo"><span>Até (data)</span>
+      <input type="date" name="data_fim" min="{{ hoje.isoformat() }}" value="{{ dados.get('data_fim', '') }}">
+    </label>
+
+    <label class="marcar inteira">
+      <input type="checkbox" name="dia_inteiro" value="1" {{ 'checked' if dados.get('dia_inteiro') }}
+             onchange="document.getElementById('horas').hidden = this.checked">
+      Dia inteiro
+    </label>
+
+    <div id="horas" class="grade-form inteira" {{ 'hidden' if dados.get('dia_inteiro') }}>
+      <label class="campo"><span>Das</span>
+        <input type="time" name="hora_inicio" value="{{ dados.get('hora_inicio', '') }}">
+      </label>
+      <label class="campo"><span>Até</span>
+        <input type="time" name="hora_fim" value="{{ dados.get('hora_fim', '') }}">
+      </label>
+    </div>
+
+    <label class="campo inteira"><span>Motivo</span>
+      <input name="motivo" list="motivos" value="{{ dados.get('motivo', '') }}" placeholder="Ex.: Médico" required>
+      <datalist id="motivos">
+        <option value="Folga"><option value="Médico"><option value="Férias">
+        <option value="Feriado"><option value="Curso"><option value="Compromisso pessoal">
+      </datalist>
+    </label>
+
+    <div class="acoes-form inteira">
+      <button type="submit" class="botao-principal compacto">Criar bloqueio</button>
+    </div>
+  </form>
+  <p class="dica">Se o "Até" ficar vazio, vale só para o dia de início.</p>
+</section>
+
+<section class="bloco">
+  <h2>Próximos bloqueios</h2>
+  {% if futuros %}
+  <div class="tabela-rolagem">
+  <table>
+    <tr><th>Quem</th><th>Quando</th><th>Motivo</th><th></th></tr>
+    {% for b in futuros %}
+    <tr>
+      <td>{{ b.profissional or "Todas" }}</td>
+      <td>{{ b.inicio | periodo(b.fim) }}</td>
+      <td>{{ b.motivo }}</td>
+      <td>
+        <form method="post" action="{{ url_for('salao.remover_bloqueio', bloqueio_id=b.id) }}" class="acoes">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button onclick='return confirm({{ ("Remover o bloqueio \"" ~ b.motivo ~ "\"?") | tojson }})'>Remover</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="vazio">Nenhum bloqueio marcado.</p>
+  {% endif %}
+</section>
+{% endblock %}
