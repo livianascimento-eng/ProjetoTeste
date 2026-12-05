@@ -1,11 +1,12 @@
 """Sistema interno do salão. Tudo aqui exige senha."""
-import hmac
+
 import sqlite3
 from datetime import date, datetime, timedelta
 
 from flask import Blueprint, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
 
-from config import AREAS, SENHA_SALAO
+from config import AREAS, SENHA_SALAO_HASH
 from db import get_db
 from formatos import FORMATO_BANCO, converter_preco, ler_data, so_numeros
 
@@ -28,8 +29,8 @@ def login():
     erro = None
     if request.method == "POST":
         senha = request.form.get("senha", "")
-        # compare_digest compara sem dar pistas pelo tempo de resposta
-        if hmac.compare_digest(senha, SENHA_SALAO):
+              # Embaralha a senha digitada do mesmo jeito e compara com o hash guardado
+        if check_password_hash(SENHA_SALAO_HASH, senha):
             session["salao_logado"] = True
             return redirect(url_for("salao.agenda"))
         erro = "Senha incorreta."

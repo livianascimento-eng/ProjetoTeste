@@ -22,9 +22,10 @@ DIAS_A_FRENTE = 14      # até quantos dias no futuro dá para agendar
 
 # Segurança: os valores secretos ficam no arquivo .env, que NÃO vai para o GitHub
 SECRET_KEY = os.environ.get("SECRET_KEY")
-SENHA_SALAO = os.environ.get("SENHA_SALAO")
+SENHA_SALAO_HASH = os.environ.get("SENHA_SALAO_HASH")
 
-if not SECRET_KEY or not SENHA_SALAO:
+if not SECRET_KEY or not SENHA_SALAO_HASH:
     raise RuntimeError(
-        "Faltam SECRET_KEY e/ou SENHA_SALAO no arquivo .env. Veja o .env.example."
+        "Faltam SECRET_KEY e/ou SENHA_SALAO_HASH no arquivo .env. "
+        "Veja o .env.example e rode: python definir_senha.py"
     )
