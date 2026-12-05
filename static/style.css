@@ -652,3 +652,138 @@ tr:hover td { background: #fffafa; }
   .indicador:last-child { grid-column: span 2; }
   .campos-lado { grid-template-columns: 1fr; }
 }
+
+
+/* ---------- Agenda em grade ---------- */
+
+.filtro-areas { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+
+.grade-rolagem { overflow-x: auto; border: 1px solid var(--borda); border-radius: 14px; }
+
+.grade {
+  --linha: 22px;                 /* altura de 15 minutos */
+  position: relative;
+  display: grid;
+  min-width: max-content;
+}
+
+.grade-canto, .grade-cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+.grade-cabecalho {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 .75rem;
+  border-left: 1px solid var(--borda);
+}
+.grade-cabecalho small { font-size: .75rem; }
+.grade-canto { grid-row: 1; grid-column: 1; left: 0; z-index: 4; }
+
+.grade-hora {
+  grid-column: 1;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding: 2px .5rem 0;
+  background: var(--superficie);
+  color: var(--texto-suave);
+  font-size: .75rem;
+  font-weight: 700;
+  border-top: 1px solid var(--borda);
+}
+
+.grade-celula {
+  border-top: 1px solid var(--borda);
+  border-left: 1px solid var(--borda);
+  background: #fff;
+}
+.grade-celula:not(.livre) { background: #faf7f6; }   /* horário que já passou */
+.grade-celula.livre {
+  display: grid;
+  place-items: center;
+  color: transparent;
+  text-decoration: none;
+  font-weight: 900;
+  transition: background .15s, color .15s;
+}
+.grade-celula.livre:hover { background: var(--rosa-claro); color: var(--rosa-escuro); }
+
+.grade-bloco {
+  z-index: 1;
+  margin: 2px 4px;
+  padding: .3rem .5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  overflow: hidden;
+  border: none;
+  border-left: 4px solid var(--rosa-escuro);
+  border-radius: 8px;
+  background: var(--rosa-claro);
+  color: var(--texto);
+  font: inherit;
+  font-size: .82rem;
+  text-align: left;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(125, 70, 74, .12);
+}
+.grade-bloco:hover { filter: brightness(.97); box-shadow: 0 4px 12px rgba(125, 70, 74, .2); }
+.grade-bloco strong { font-size: .85rem; white-space: nowrap; }
+.grade-bloco span, .grade-bloco small { white-space: nowrap; }
+.bloco-concluido { background: #e5f2e9; border-left-color: #3f7a55; }
+
+.linha-agora {
+  position: absolute;
+  left: 64px;
+  right: 0;
+  z-index: 2;
+  height: 2px;
+  background: #d9534f;
+  pointer-events: none;
+}
+.linha-agora::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d9534f;
+}
+
+.dica { color: var(--texto-suave); font-size: .85rem; margin: .75rem 0 0; }
+.hora-direita { margin-left: auto; font-weight: 700; color: var(--texto-suave); }
+
+/* Cartãozinho do atendimento */
+.cartao-atendimento {
+  width: min(420px, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: none;
+  border-radius: 20px;
+  box-shadow: var(--sombra-forte);
+}
+.cartao-atendimento::backdrop { background: rgba(58, 42, 45, .35); }
+.cartao-atendimento h3 { font-family: var(--titulo); font-size: 1.5rem; margin: .5rem 0 1rem; }
+.cartao-atendimento .fechar {
+  position: absolute;
+  top: .75rem;
+  right: .75rem;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--fundo);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.acoes-cartao { display: flex; flex-wrap: wrap; gap: .5rem; }
+.acoes-cartao button { cursor: pointer; font: inherit; font-weight: 700; }

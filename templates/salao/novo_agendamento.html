@@ -23,6 +23,9 @@
 
 {# ---------- 1. Serviço, dia e profissional ---------- #}
 <section class="bloco">
+  {% if profissional_clicada and not servico %}
+  <p class="escolha">Horário escolhido na agenda: <strong>{{ hora_pedida }}</strong>. Agora escolha o serviço.</p>
+  {% endif %}
   <form method="get" class="filtros">
     <label class="campo"><span>Serviço</span>
       <select name="servico" onchange="this.form.submit()" required>
@@ -41,6 +44,8 @@
     <label class="campo"><span>Dia</span>
       <input type="date" name="data" value="{{ dia.isoformat() }}" min="{{ hoje.isoformat() }}" onchange="this.form.submit()">
     </label>
+    {% if hora_pedida %}<input type="hidden" name="hora" value="{{ hora_pedida }}">{% endif %}
+    {% if not servico and profissional_clicada %}<input type="hidden" name="profissional" value="{{ profissional_clicada.id }}">{% endif %}
     <label class="campo"><span>Profissional</span>
       <select name="profissional" onchange="this.form.submit()" {{ 'disabled' if not servico }}>
         <option value="">Automático</option>

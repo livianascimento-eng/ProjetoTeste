@@ -7,10 +7,11 @@
     <p class="subtitulo">{{ dia | dia_por_extenso }}{% if dia == hoje %} · hoje{% endif %}</p>
   </div>
   <div class="navegacao-dias">
-    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_anterior.isoformat()) }}" title="Dia anterior">‹</a>
-    <a class="botao-secundario" href="{{ url_for('salao.agenda') }}">Hoje</a>
-    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_seguinte.isoformat()) }}" title="Próximo dia">›</a>
+    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_anterior.isoformat(), area=area) }}" title="Dia anterior">‹</a>
+    <a class="botao-secundario" href="{{ url_for('salao.agenda', area=area) }}">Hoje</a>
+    <a class="botao-icone" href="{{ url_for('salao.agenda', data=dia_seguinte.isoformat(), area=area) }}" title="Próximo dia">›</a>
     <form method="get" class="escolher-dia">
+      {% if area %}<input type="hidden" name="area" value="{{ area }}">{% endif %}
       <input type="date" name="data" value="{{ dia.isoformat() }}" onchange="this.form.submit()" aria-label="Escolher dia">
     </form>
     <a class="botao-principal compacto" href="{{ url_for('salao.novo_agendamento', data=dia.isoformat() if dia >= hoje else hoje.isoformat()) }}">+ Novo agendamento</a>
@@ -40,34 +41,111 @@
 {% endif %}
 
 <section class="bloco">
-  {% if agendamentos %}
-  <div class="tabela-rolagem">
-  <table>
-    <tr><th>Horário</th><th>Cliente</th><th>Serviço</th><th>Profissional</th><th>Valor</th><th>Status</th></tr>
-    {% for a in agendamentos %}
-    <tr class="linha-{{ a.status }}">
-      <td class="col-hora"><strong>{{ a.data_hora_inicio | hora }}</strong><small>até {{ a.data_hora_fim | hora }}</small></td>
-      <td>{{ a.cliente }}<small>{{ a.telefone | telefone }} · {{ "pelo site" if a.origem == "site" else "pela recepção" }}</small></td>
-      <td>{{ a.servicos or "—" }}</td>
-      <td>{{ a.profissional }}</td>
-      <td class="col-valor">{{ a.total_centavos | reais }}</td>
-      <td>
-        <span class="status status-{{ a.status }}">{{ {"agendado": "Agendado", "concluido": "Concluído", "cancelado": "Cancelado", "faltou": "Faltou"}[a.status] }}</span>
-        {% if a.status == "agendado" %}
-        <form method="post" action="{{ url_for('salao.mudar_status', agendamento_id=a.id) }}" class="acoes">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button name="status" value="concluido">Concluir</button>
-          <button name="status" value="faltou">Faltou</button>
-          <button name="status" value="cancelado">Cancelar</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
+  {# Filtro por área #}
+  <nav class="filtro-areas">
+    <a class="chip {{ 'selecionado' if not area }}" href="{{ url_for('salao.agenda', data=dia.isoformat()) }}">Todas</a>
+    {% for a in areas %}
+    <a class="chip {{ 'selecionado' if area == a }}" href="{{ url_for('salao.agenda', data=dia.isoformat(), area=a) }}">{{ a }}</a>
     {% endfor %}
-  </table>
-  </div>
+  </nav>
+
+  {% if not aberto %}<p class="erro">O salão não abre neste dia.</p>{% endif %}
+  {% if not profissionais %}
+    <p class="vazio">Nenhuma profissional {% if area %}em {{ area }}{% else %}cadastrada{% endif %}.</p>
   {% else %}
-  <p class="vazio">Nenhum atendimento neste dia.</p>
+  <div class="grade-rolagem">
+    <div class="grade"
+         style="grid-template-columns: 64px repeat({{ profissionais|length }}, minmax(150px, 1fr));
+                grid-template-rows: 52px repeat({{ total_linhas }}, var(--linha));">
+
+      {# Cabeçalho: uma coluna por profissional #}
+      <div class="grade-canto"></div>
+      {% for p in profissionais %}
+      <div class="grade-cabecalho" style="grid-column: {{ loop.index + 1 }};">
+        <strong>{{ p.nome }}</strong><small>{{ p.area }}</small>
+      </div>
+      {% endfor %}
+
+      {# Horários na coluna da esquerda + células vazias clicáveis #}
+      {% for f in faixas %}
+      <div class="grade-hora" style="grid-row: {{ f.linha }} / span {{ linhas_por_faixa }};">{{ f.hora }}</div>
+        {% for p in profissionais %}
+          {% if f.livre_para_agendar and p.ativo %}
+          <a class="grade-celula livre"
+             style="grid-row: {{ f.linha }} / span {{ linhas_por_faixa }}; grid-column: {{ loop.index + 1 }};"
+             href="{{ url_for('salao.novo_agendamento', data=dia.isoformat(), profissional=p.id, hora=f.hora) }}"
+             title="Agendar com {{ p.nome }} às {{ f.hora }}"><span>+</span></a>
+          {% else %}
+          <div class="grade-celula"
+               style="grid-row: {{ f.linha }} / span {{ linhas_por_faixa }}; grid-column: {{ loop.index + 1 }};"></div>
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+
+      {# Atendimentos: cada bloco ocupa as linhas da sua duração #}
+      {% for b in blocos %}
+      {% set a = b.a %}
+      <button type="button" class="grade-bloco bloco-{{ a.status }}"
+              style="grid-row: {{ b.linha_inicio }} / {{ b.linha_fim }}; grid-column: {{ b.coluna }};"
+              onclick="document.getElementById('ag-{{ a.id }}').showModal()">
+        <strong>{{ a.cliente }}</strong>
+        <span>{{ a.servicos or "Serviço" }}</span>
+        <small>{{ a.data_hora_inicio | hora }}–{{ a.data_hora_fim | hora }}</small>
+      </button>
+      {% endfor %}
+
+      {# Linha vermelha da hora atual #}
+      {% if linha_agora is not none %}
+      <div class="linha-agora" style="top: calc(52px + {{ linha_agora }} * var(--linha));"></div>
+      {% endif %}
+    </div>
+  </div>
+  <p class="dica">Clique num espaço vazio para agendar. Clique num atendimento para ver detalhes, cancelar ou marcar falta.</p>
   {% endif %}
 </section>
+
+{# Cancelados e faltas ficam fora da grade (o horário deles está livre) #}
+{% if fora_da_grade %}
+<section class="bloco">
+  <h2>Cancelados e faltas</h2>
+  <ul class="lista-novos">
+    {% for a in fora_da_grade %}
+    <li>
+      <span class="status status-{{ a.status }}">{{ "Cancelado" if a.status == "cancelado" else "Faltou" }}</span>
+      <strong>{{ a.cliente }}</strong>
+      <span>{{ a.servicos or "Serviço" }} com {{ a.profissional }}</span>
+      <span class="hora-direita">{{ a.data_hora_inicio | hora }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# Cartãozinho de cada atendimento (abre ao clicar no bloco) #}
+{% for b in blocos %}
+{% set a = b.a %}
+<dialog id="ag-{{ a.id }}" class="cartao-atendimento">
+  <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
+  <span class="status status-{{ a.status }}">{{ "Agendado" if a.status == "agendado" else "Concluído" }}</span>
+  <h3>{{ a.cliente }}</h3>
+  <dl class="resumo">
+    <div><dt>Telefone</dt><dd>{{ a.telefone | telefone }}</dd></div>
+    <div><dt>Serviço</dt><dd>{{ a.servicos or "—" }}</dd></div>
+    <div><dt>Profissional</dt><dd>{{ a.profissional }}</dd></div>
+    <div><dt>Horário</dt><dd>{{ a.data_hora_inicio | hora }} às {{ a.data_hora_fim | hora }}</dd></div>
+    <div><dt>Marcado</dt><dd>{{ "pelo site" if a.origem == "site" else "pela recepção" }}</dd></div>
+    {% if a.observacoes %}<div><dt>Observações</dt><dd>{{ a.observacoes }}</dd></div>{% endif %}
+    <div class="total"><dt>Valor</dt><dd>{{ a.total_centavos | reais }}</dd></div>
+  </dl>
+  <form method="post" action="{{ url_for('salao.mudar_status', agendamento_id=a.id) }}" class="acoes-cartao">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if a.status == "agendado" %}
+    <button name="status" value="cancelado" class="botao-secundario"
+            onclick='return confirm({{ ("Cancelar o atendimento de " ~ a.cliente ~ "?") | tojson }})'>Cancelar atendimento</button>
+    {% endif %}
+    <button name="status" value="faltou" class="botao-secundario"
+            onclick='return confirm({{ ("Marcar que " ~ a.cliente ~ " faltou?") | tojson }})'>Marcar falta</button>
+  </form>
+</dialog>
+{% endfor %}
 {% endblock %}

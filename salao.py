@@ -6,14 +6,17 @@ from flask import Blueprint, redirect, render_template, request, session, url_fo
 from werkzeug.security import check_password_hash
 
 from agenda import escolher_profissional, horarios_livres
-from config import AREAS, SENHA_SALAO_HASH
+from config import (
+    ABERTURA, AREAS, DIAS_FUNCIONAMENTO, FECHAMENTO, INTERVALO_MINUTOS, SENHA_SALAO_HASH,
+)
 from db import get_db
 from extensoes import limiter
 from formatos import FORMATO_BANCO, converter_preco, ler_data, so_numeros
 
 bp = Blueprint("salao", __name__, url_prefix="/salao")
 
-STATUS_VALIDOS = ("agendado", "concluido", "cancelado", "faltou")
+# O que a recepção pode marcar pela agenda (concluir é automático)
+STATUS_MANUAIS = ("cancelado", "faltou")
 
 
 @bp.before_request
@@ -48,7 +51,8 @@ def sair():
 # ---------- Agenda ----------
 
 CONSULTA_AGENDAMENTOS = """
-    SELECT a.id, a.data_hora_inicio, a.data_hora_fim, a.status, a.criado_em, a.origem,
+    SELECT a.id, a.profissional_id, a.data_hora_inicio, a.data_hora_fim, a.status,
+           a.criado_em, a.origem, a.observacoes,
            c.nome AS cliente, c.telefone,
            p.nome AS profissional,
            GROUP_CONCAT(s.nome, ', ') AS servicos,
@@ -61,10 +65,28 @@ CONSULTA_AGENDAMENTOS = """
 """
 
 
+ALTURA_LINHA_MIN = 15  # cada linha da grade representa 15 minutos
+
+
+def concluir_passados(db):
+    """Conclusão automática: o que já passou do horário e continua 'agendado'
+    vira 'concluido'. A recepção só precisa marcar as exceções (falta, cancelamento)."""
+    agora = datetime.now().strftime(FORMATO_BANCO)
+    db.execute(
+        "UPDATE agendamentos SET status = 'concluido' "
+        "WHERE status = 'agendado' AND data_hora_fim <= ?",
+        (agora,),
+    )
+    db.commit()
+
+
 @bp.route("/")
 def agenda():
     db = get_db()
+    concluir_passados(db)
+
     dia = ler_data(request.args.get("data")) or date.today()
+    area = request.args.get("area") if request.args.get("area") in AREAS else None
     inicio_dia = datetime.combine(dia, datetime.min.time())
     fim_dia = inicio_dia + timedelta(days=1)
 
@@ -84,13 +106,63 @@ def agenda():
         (limite_novos,),
     ).fetchall()
 
+    ativos = [a for a in do_dia if a["status"] in ("agendado", "concluido")]
     resumo = {
-        "total": sum(1 for a in do_dia if a["status"] in ("agendado", "concluido")),
-        "concluidos": sum(1 for a in do_dia if a["status"] == "concluido"),
-        "faturamento": sum(
-            a["total_centavos"] or 0 for a in do_dia if a["status"] in ("agendado", "concluido")
-        ),
+        "total": len(ativos),
+        "concluidos": sum(1 for a in ativos if a["status"] == "concluido"),
+        "faturamento": sum(a["total_centavos"] or 0 for a in ativos),
     }
+
+    # ----- Montagem da grade -----
+    # Colunas: profissionais ativas + quem tem atendimento no dia (mesmo se desativada)
+    ids_com_atendimento = {a["profissional_id"] for a in ativos}
+    profissionais = [
+        p for p in db.execute(
+            "SELECT id, nome, area, ativo FROM profissionais ORDER BY area, nome"
+        ).fetchall()
+        if (p["ativo"] or p["id"] in ids_com_atendimento) and (area is None or p["area"] == area)
+    ]
+    coluna_de = {p["id"]: indice + 2 for indice, p in enumerate(profissionais)}  # coluna 1 = horários
+
+    abertura = datetime.combine(dia, ABERTURA)
+    fechamento = datetime.combine(dia, FECHAMENTO)
+    total_linhas = int((fechamento - abertura).total_seconds() // 60 // ALTURA_LINHA_MIN)
+
+    def linha(momento):
+        """Em qual linha da grade um horário cai (linha 1 = cabeçalho)."""
+        minutos = (momento - abertura).total_seconds() / 60
+        return int(max(0, min(total_linhas, minutos // ALTURA_LINHA_MIN))) + 2
+
+    blocos = []
+    for a in ativos:
+        if a["profissional_id"] not in coluna_de:
+            continue  # profissional escondida pelo filtro de área
+        inicio = datetime.strptime(a["data_hora_inicio"], FORMATO_BANCO)
+        fim = datetime.strptime(a["data_hora_fim"], FORMATO_BANCO)
+        blocos.append({
+            "a": a,
+            "coluna": coluna_de[a["profissional_id"]],
+            "linha_inicio": linha(inicio),
+            "linha_fim": max(linha(fim), linha(inicio) + 1),
+        })
+
+    # Faixas de horário (de INTERVALO_MINUTOS em INTERVALO_MINUTOS) para o rótulo e o clique
+    agora = datetime.now()
+    aberto = dia.weekday() in DIAS_FUNCIONAMENTO
+    linhas_por_faixa = INTERVALO_MINUTOS // ALTURA_LINHA_MIN
+    faixas = []
+    momento = abertura
+    while momento < fechamento:
+        faixas.append({
+            "hora": momento.strftime("%H:%M"),
+            "linha": linha(momento),
+            "livre_para_agendar": aberto and momento > agora,
+        })
+        momento += timedelta(minutes=INTERVALO_MINUTOS)
+
+    linha_agora = None
+    if dia == date.today() and abertura <= agora <= fechamento:
+        linha_agora = (agora - abertura).total_seconds() / 60 / ALTURA_LINHA_MIN  # posição exata
 
     return render_template(
         "salao/agenda.html",
@@ -98,9 +170,18 @@ def agenda():
         hoje=date.today(),
         dia_anterior=dia - timedelta(days=1),
         dia_seguinte=dia + timedelta(days=1),
-        agendamentos=do_dia,
+        area=area,
+        areas=AREAS,
         novos=novos,
         resumo=resumo,
+        profissionais=profissionais,
+        blocos=blocos,
+        faixas=faixas,
+        linhas_por_faixa=linhas_por_faixa,
+        total_linhas=total_linhas,
+        linha_agora=linha_agora,
+        aberto=aberto,
+        fora_da_grade=[a for a in do_dia if a["status"] in ("cancelado", "faltou")],
     )
 
 
@@ -115,6 +196,16 @@ def novo_agendamento():
         "SELECT id, nome, area, preco_centavos, duracao_minutos "
         "FROM servicos WHERE ativo = 1 ORDER BY area, nome"
     ).fetchall()
+
+    # Veio de um clique na grade? Então a profissional já vem escolhida:
+    # mostra só os serviços da área dela.
+    profissional_clicada = db.execute(
+        "SELECT id, area FROM profissionais WHERE id = ? AND ativo = 1",
+        (form.get("profissional") or 0,),
+    ).fetchone()
+    if profissional_clicada:
+        servicos = [s for s in servicos if s["area"] == profissional_clicada["area"]]
+
     servico = next((s for s in servicos if str(s["id"]) == form.get("servico")), None)
 
     dia = ler_data(form.get("data")) or date.today()
@@ -134,6 +225,7 @@ def novo_agendamento():
             horarios = horarios_livres(db, servico, dia, preferida["id"] if preferida else None)
 
     hora = form.get("hora") if form.get("hora") in horarios else None
+    hora_pedida = form.get("hora", "")
     nome = form.get("nome", "").strip()
     telefone = form.get("telefone", "")
     observacoes = form.get("observacoes", "").strip()
@@ -197,6 +289,8 @@ def novo_agendamento():
         preferida=preferida,
         horarios=horarios,
         hora=hora,
+        hora_pedida=hora_pedida,
+        profissional_clicada=profissional_clicada,
         nome=nome,
         telefone=telefone,
         observacoes=observacoes,
@@ -207,10 +301,13 @@ def novo_agendamento():
 @bp.route("/agenda/<int:agendamento_id>/status", methods=["POST"])
 def mudar_status(agendamento_id):
     novo_status = request.form.get("status")
-    if novo_status in STATUS_VALIDOS:
+    if novo_status in STATUS_MANUAIS:
         db = get_db()
+        # Cancelar só o que ainda vai acontecer; falta pode ser marcada antes ou depois
+        permitido = ("agendado",) if novo_status == "cancelado" else ("agendado", "concluido")
         db.execute(
-            "UPDATE agendamentos SET status = ? WHERE id = ?", (novo_status, agendamento_id)
+            f"UPDATE agendamentos SET status = ? WHERE id = ? AND status IN ({', '.join('?' for _ in permitido)})",
+            (novo_status, agendamento_id, *permitido),
         )
         db.commit()
     return redirect(request.referrer or url_for("salao.agenda"))
