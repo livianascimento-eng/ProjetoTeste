@@ -11,7 +11,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 import formatos
 from cliente import bp as cliente_bp
 from conta import bp as conta_bp
-from config import FRASE_SALAO, NOME_SALAO, SECRET_KEY
+from config import FRASE_SALAO, NOME_SALAO, SECRET_KEY, WHATSAPP_SALAO
 from db import close_db
 from extensoes import limiter
 from salao import bp as salao_bp
@@ -44,6 +44,7 @@ def variaveis_globais():
         "FRASE_SALAO": FRASE_SALAO,
         "INICIAIS_SALAO": iniciais,
         "FUNCIONAMENTO": formatos.texto_funcionamento(),
+        "WHATSAPP_SALAO": WHATSAPP_SALAO,
     }
 
 

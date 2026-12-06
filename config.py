@@ -1,5 +1,6 @@
 """Configurações do salão. Mude aqui e o sistema inteiro acompanha."""
 import os
+import re
 from datetime import time
 
 from dotenv import load_dotenv
@@ -32,9 +33,19 @@ INTERVALO_MINUTOS = 30  # de quanto em quanto tempo os horários aparecem
 ESPERA_MAXIMA_MINUTOS = 60  # espera máxima oferecida entre um serviço e outro da mesma visita
 ANTECEDENCIA_CANCELAMENTO_HORAS = 2  # a cliente cancela pelo site até X horas antes
 
-# E-mail: "terminal" = só mostra o e-mail no terminal (para testar sem configurar nada).
-# Na etapa 6 entra o modo "smtp", que envia de verdade.
+# ---------- Contato e e-mail ----------
+# Estes dados ficam no .env (não vão para o GitHub). Para configurar: python configurar.py
+
+# WhatsApp do salão (só números, com DDD). Vazio = o botão "Falar com o salão" não aparece.
+WHATSAPP_SALAO = re.sub(r"\D", "", os.environ.get("WHATSAPP_SALAO", ""))
+
+# E-mail: "terminal" = só mostra o e-mail no terminal (para testar sem configurar nada)
+#         "smtp"     = envia de verdade, pela conta configurada abaixo
 MODO_EMAIL = os.environ.get("MODO_EMAIL", "terminal")
+SMTP_SERVIDOR = os.environ.get("SMTP_SERVIDOR", "smtp.gmail.com")
+SMTP_PORTA = int(os.environ.get("SMTP_PORTA", "587"))
+SMTP_USUARIO = os.environ.get("SMTP_USUARIO", "")
+SMTP_SENHA = os.environ.get("SMTP_SENHA", "")
 DIAS_A_FRENTE = 14      # até quantos dias no futuro dá para agendar
 
 # Segurança: os valores secretos ficam no arquivo .env, que NÃO vai para o GitHub

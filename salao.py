@@ -12,6 +12,7 @@ from agenda import (
 from config import ALMOCO, AREAS, DIAS_COM_ALMOCO, INTERVALO_MINUTOS, SENHA_SALAO_HASH
 from db import get_db
 from extensoes import limiter
+from notificacoes import enviar_confirmacao
 from formatos import (
     FORMATO_BANCO, converter_preco, ler_data, so_numeros, telefone, texto_funcionamento,
 )
@@ -276,7 +277,9 @@ def novo_agendamento():
             erro = "Digite o telefone com DDD. Ex.: (92) 99123-4567"
         else:
             cliente_id = cliente_por_telefone(db, nome, numeros)
-            criar_visita(db, cliente_id, plano, origem="recepcao", observacoes=observacoes or None)
+            visita_id = criar_visita(db, cliente_id, plano, origem="recepcao",
+                                     observacoes=observacoes or None)
+            enviar_confirmacao(db, visita_id)  # só sai se a cliente tiver conta com e-mail
             return redirect(url_for("salao.agenda", data=dia.isoformat()))
 
     # Parâmetros que precisam ir junto em todos os links/formulários desta tela

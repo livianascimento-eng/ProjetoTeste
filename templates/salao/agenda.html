@@ -179,6 +179,13 @@
     {% if a.observacoes %}<div><dt>Observações</dt><dd>{{ a.observacoes }}</dd></div>{% endif %}
     <div class="total"><dt>Valor</dt><dd>{{ a.total_centavos | reais }}</dd></div>
   </dl>
+  {# Mensagem pronta de confirmação para o WhatsApp da cliente #}
+  {% set ativos_visita = visita | selectattr("status", "equalto", "agendado") | list %}
+  {% if a.status == "agendado" %}
+  {% set mensagem %}Olá, {{ a.cliente.split()[0] }}! Confirmando sua visita no {{ NOME_SALAO }} {{ dia | dia_por_extenso }}: {% for v in ativos_visita %}{{ v.data_hora_inicio | hora }} {{ v.servicos }} com {{ v.profissional }}{{ "; " if not loop.last else "." }}{% endfor %} Qualquer coisa é só responder aqui 💕{% endset %}
+  <a class="botao-whatsapp" target="_blank" rel="noopener"
+     href="https://wa.me/55{{ a.telefone }}?text={{ mensagem | trim | urlencode }}">Enviar confirmação no WhatsApp</a>
+  {% endif %}
   <form method="post" action="{{ url_for('salao.mudar_status', agendamento_id=a.id) }}" class="acoes-cartao">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if a.status == "agendado" %}

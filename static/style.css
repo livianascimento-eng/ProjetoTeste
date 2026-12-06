@@ -949,3 +949,22 @@ tr:hover td { background: #fffafa; }
 .link-cancelar { color: #b04a4a; font-weight: 700; font-size: .85rem; text-decoration: none; }
 .link-cancelar:hover { text-decoration: underline; }
 .historico { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--texto-suave); font-size: .9rem; }
+
+/* Botão de WhatsApp */
+.botao-whatsapp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 46px;
+  margin: 1rem 0;
+  padding: .6rem 1rem;
+  border-radius: 12px;
+  background: #25d366;
+  color: #fff;
+  font-weight: 900;
+  text-decoration: none;
+}
+.botao-whatsapp::before { content: "💬"; }
+.botao-whatsapp:hover { background: #1ebe5b; }
+.cartao-atendimento .botao-whatsapp { margin: 0 0 .75rem; }

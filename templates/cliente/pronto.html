@@ -21,7 +21,12 @@
     <div class="total"><dt>Total</dt><dd>{{ servicos | sum(attribute="preco") | reais }}</dd></div>
   </dl>
 
-  <a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar outra visita</a>
-  <a class="botao-texto" href="{{ url_for('cliente.inicio') }}">Voltar ao início</a>
+  {% if cliente_atual and cliente_atual.email %}<p class="nota">Mandamos a confirmação para {{ cliente_atual.email }}.</p>{% endif %}
+  <a class="botao-principal" href="{{ url_for('conta.meus_agendamentos') }}">Ver meus agendamentos</a>
+  <a class="botao-texto" href="{{ url_for('cliente.servico') }}">Agendar outra visita</a>
+  {% if WHATSAPP_SALAO %}
+<a class="botao-whatsapp" target="_blank" rel="noopener"
+   href="https://wa.me/55{{ WHATSAPP_SALAO }}?text={{ ('Olá! Aqui é ' ~ cliente_atual.nome ~ '. Queria falar sobre o meu horário.') | urlencode }}">Falar com o salão no WhatsApp</a>
+{% endif %}
 </div>
 {% endblock %}

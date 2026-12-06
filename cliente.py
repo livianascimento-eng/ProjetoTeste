@@ -14,6 +14,7 @@ from config import AREAS
 from conta import cliente_logada
 from db import get_db
 from formatos import ler_data
+from notificacoes import enviar_confirmacao
 
 bp = Blueprint("cliente", __name__)
 
@@ -202,6 +203,7 @@ def confirmar():
         return render_template("cliente/horario_ocupado.html", passo=2)
 
     visita_id = criar_visita(db, cliente["id"], plano, origem="site")
+    enviar_confirmacao(db, visita_id)  # se o e-mail falhar, o agendamento continua salvo
 
     session["agendamento"] = {}  # limpa as escolhas para o próximo agendamento
     session["ultima_visita"] = visita_id

@@ -32,6 +32,10 @@
 
 <a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar um horário</a>
 <p class="nota">Dá para cancelar pelo site até {{ antecedencia }}h antes. Depois disso, fale com o salão pelo WhatsApp.</p>
+{% if WHATSAPP_SALAO %}
+<a class="botao-whatsapp" target="_blank" rel="noopener"
+   href="https://wa.me/55{{ WHATSAPP_SALAO }}?text={{ ('Olá! Aqui é ' ~ cliente_atual.nome ~ '. Queria falar sobre o meu horário.') | urlencode }}">Falar com o salão no WhatsApp</a>
+{% endif %}
 
 {% if historico %}
 <p class="secao">Histórico</p>
