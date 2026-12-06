@@ -1,0 +1,20 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Esqueci minha senha{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('conta.entrar') }}">← Voltar</a>
+<h1 class="titulo">Esqueceu a senha?</h1>
+
+{% if enviado %}
+  <p class="aviso-ok">Se esse e-mail tiver uma conta, enviamos um link para criar uma senha nova. Ele vale por 1 hora.</p>
+  <a class="botao-texto" href="{{ url_for('conta.entrar') }}">Voltar para o login</a>
+{% else %}
+  <p class="texto-apoio">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>
+  <form method="post" class="formulario">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="campo"><span>E-mail</span>
+      <input name="email" type="email" autocomplete="email" required autofocus>
+    </label>
+    <button type="submit" class="botao-principal">Enviar link</button>
+  </form>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,6 @@
 """Ponto de partida do sistema: cria o app e junta as duas partes.
 
+- conta.py   -> conta da cliente: entrar, criar conta, meus agendamentos
 - cliente.py -> site de agendamento das clientes  (http://127.0.0.1:5000/)
 - salao.py   -> sistema interno do salão, com senha (http://127.0.0.1:5000/salao)
 """
@@ -9,6 +10,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import formatos
 from cliente import bp as cliente_bp
+from conta import bp as conta_bp
 from config import FRASE_SALAO, NOME_SALAO, SECRET_KEY
 from db import close_db
 from extensoes import limiter
@@ -21,10 +23,15 @@ CSRFProtect(app)  # exige o código secreto (csrf_token) em todo formulário POS
 limiter.init_app(app)  # ativa o limite de tentativas
 
 app.register_blueprint(cliente_bp)
+app.register_blueprint(conta_bp)
 app.register_blueprint(salao_bp)
 
 # Filtros usados nos templates: {{ valor | reais }}, {{ dia | dia_curto }} ...
-for nome in ("reais", "data_hora", "hora", "dia_curto", "dia_por_extenso", "telefone", "periodo"):
+FILTROS = (
+    "reais", "data_hora", "hora", "dia_curto", "dia_por_extenso", "telefone",
+    "periodo", "duracao", "minutos", "data_texto",
+)
+for nome in FILTROS:
     app.add_template_filter(getattr(formatos, nome), nome)
 
 

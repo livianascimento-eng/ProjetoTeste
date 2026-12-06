@@ -6,7 +6,8 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from werkzeug.security import check_password_hash
 
 from agenda import (
-    almoco_do_dia, bloqueios_do_dia, escolher_profissional, horario_do_dia, horarios_livres,
+    almoco_do_dia, bloqueios_do_dia, cliente_por_telefone, criar_visita, horario_do_dia,
+    montar_blocos, opcoes_do_dia, plano_para,
 )
 from config import ALMOCO, AREAS, DIAS_COM_ALMOCO, INTERVALO_MINUTOS, SENHA_SALAO_HASH
 from db import get_db
@@ -54,7 +55,7 @@ def sair():
 
 CONSULTA_AGENDAMENTOS = """
     SELECT a.id, a.profissional_id, a.data_hora_inicio, a.data_hora_fim, a.status,
-           a.criado_em, a.origem, a.observacoes,
+           a.criado_em, a.origem, a.observacoes, a.visita_id,
            c.nome AS cliente, c.telefone,
            p.nome AS profissional,
            GROUP_CONCAT(s.nome, ', ') AS servicos,
@@ -184,8 +185,14 @@ def agenda():
     if dia == date.today() and abertura <= agora <= fechamento:
         linha_agora = (agora - abertura).total_seconds() / 60 / ALTURA_LINHA_MIN  # posição exata
 
+    # Visitas: os serviços marcados juntos, para mostrar no cartãozinho
+    visitas = {}
+    for a in do_dia:
+        visitas.setdefault(a["visita_id"], []).append(a)
+
     return render_template(
         "salao/agenda.html",
+        visitas=visitas,
         dia=dia,
         hoje=date.today(),
         dia_anterior=dia - timedelta(days=1),
@@ -210,44 +217,49 @@ def agenda():
 @bp.route("/agenda/novo", methods=["GET", "POST"])
 def novo_agendamento():
     """Agendamento feito pela recepção: só nome e telefone, sem conta.
-    Usa as mesmas regras de horário livre do site."""
+    Pode ter vários serviços e usa o mesmo encaixe do site."""
     db = get_db()
     form = request.form if request.method == "POST" else request.args
 
-    servicos = db.execute(
+    todos = db.execute(
         "SELECT id, nome, area, preco_centavos, duracao_minutos "
         "FROM servicos WHERE ativo = 1 ORDER BY area, nome"
     ).fetchall()
 
-    # Veio de um clique na grade? Então a profissional já vem escolhida:
-    # mostra só os serviços da área dela.
+    # Veio de um clique na grade? A profissional e o horário já vêm escolhidos.
     profissional_clicada = db.execute(
-        "SELECT id, area FROM profissionais WHERE id = ? AND ativo = 1",
-        (form.get("profissional") or 0,),
+        "SELECT id, nome, area FROM profissionais WHERE id = ? AND ativo = 1",
+        (form.get("profissional_clicada") or 0,),
     ).fetchone()
-    if profissional_clicada:
-        servicos = [s for s in servicos if s["area"] == profissional_clicada["area"]]
 
-    servico = next((s for s in servicos if str(s["id"]) == form.get("servico")), None)
-
+    ids = [int(i) for i in form.getlist("servico") if i.isdigit()]
+    servicos = [s for i in ids for s in todos if s["id"] == i]
     dia = ler_data(form.get("data")) or date.today()
 
-    profissionais = []
-    preferida = None
-    horarios = []
-    if servico:
+    # Preferência por área: campos "pref_Cabelo", "pref_Unhas"...
+    blocos = montar_blocos(servicos)
+    preferencias = {}
+    escolhas = []
+    for bloco in blocos:
         profissionais = db.execute(
             "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ? ORDER BY nome",
-            (servico["area"],),
+            (bloco["area"],),
         ).fetchall()
-        preferida = next(
-            (p for p in profissionais if str(p["id"]) == form.get("profissional")), None
-        )
-        if dia >= date.today():
-            horarios = horarios_livres(db, servico, dia, preferida["id"] if preferida else None)
+        escolhida = form.get(f"pref_{bloco['area']}", "")
+        if not escolhida and profissional_clicada and profissional_clicada["area"] == bloco["area"]:
+            escolhida = str(profissional_clicada["id"])
+        if any(str(p["id"]) == escolhida for p in profissionais):
+            preferencias[bloco["area"]] = int(escolhida)
+        else:
+            escolhida = ""
+        escolhas.append({"area": bloco["area"], "profissionais": profissionais, "preferida": escolhida})
 
-    hora = form.get("hora") if form.get("hora") in horarios else None
-    hora_pedida = form.get("hora", "")
+    seguidos, com_espera = [], []
+    if servicos and dia >= date.today():
+        seguidos, com_espera = opcoes_do_dia(db, servicos, dia, preferencias)
+
+    hora = form.get("hora", "")
+    plano = next((p for p in seguidos + com_espera if p["hora"] == hora), None)
     nome = form.get("nome", "").strip()
     telefone = form.get("telefone", "")
     observacoes = form.get("observacoes", "").strip()
@@ -255,63 +267,38 @@ def novo_agendamento():
 
     if request.method == "POST":
         numeros = so_numeros(telefone)
-        if not hora:
+        plano = plano_para(db, servicos, dia, hora, preferencias) if servicos else None
+        if plano is None:
             erro = "Esse horário não está mais livre. Escolha outro."
         elif not nome:
             erro = "Digite o nome da cliente."
         elif len(numeros) not in (10, 11):
             erro = "Digite o telefone com DDD. Ex.: (92) 99123-4567"
         else:
-            inicio = datetime.combine(dia, datetime.strptime(hora, "%H:%M").time())
-            profissional = escolher_profissional(
-                db, servico, inicio, preferida["id"] if preferida else None
-            )
-            if profissional is None:
-                erro = "Esse horário não está mais livre. Escolha outro."
-            else:
-                # Mesma cliente = mesmo telefone. Se não existir, cadastra sem e-mail.
-                cliente = db.execute(
-                    "SELECT id FROM clientes WHERE telefone = ?", (numeros,)
-                ).fetchone()
-                if cliente:
-                    cliente_id = cliente["id"]
-                else:
-                    cliente_id = db.execute(
-                        "INSERT INTO clientes (nome, telefone) VALUES (?, ?)", (nome, numeros)
-                    ).lastrowid
+            cliente_id = cliente_por_telefone(db, nome, numeros)
+            criar_visita(db, cliente_id, plano, origem="recepcao", observacoes=observacoes or None)
+            return redirect(url_for("salao.agenda", data=dia.isoformat()))
 
-                fim = inicio + timedelta(minutes=servico["duracao_minutos"])
-                agendamento_id = db.execute(
-                    "INSERT INTO agendamentos (cliente_id, profissional_id, data_hora_inicio, "
-                    "data_hora_fim, observacoes, origem) VALUES (?, ?, ?, ?, ?, 'recepcao')",
-                    (
-                        cliente_id,
-                        profissional["id"],
-                        inicio.strftime(FORMATO_BANCO),
-                        fim.strftime(FORMATO_BANCO),
-                        observacoes or None,
-                    ),
-                ).lastrowid
-                db.execute(
-                    "INSERT INTO agendamento_servicos "
-                    "(agendamento_id, servico_id, preco_cobrado_centavos) VALUES (?, ?, ?)",
-                    (agendamento_id, servico["id"], servico["preco_centavos"]),
-                )
-                db.commit()
-                return redirect(url_for("salao.agenda", data=dia.isoformat()))
+    # Parâmetros que precisam ir junto em todos os links/formulários desta tela
+    parametros = {"servico": ids, "data": dia.isoformat()}
+    parametros.update({f"pref_{area}": pid for area, pid in preferencias.items()})
+    if profissional_clicada:
+        parametros["profissional_clicada"] = profissional_clicada["id"]
 
     return render_template(
         "salao/novo_agendamento.html",
+        parametros=parametros,
+        todos=todos,
+        areas=[a for a in AREAS if any(s["area"] == a for s in todos)],
+        ids=ids,
         servicos=servicos,
-        areas=[a for a in AREAS if any(s["area"] == a for s in servicos)],
-        servico=servico,
+        escolhas=escolhas,
         dia=dia,
         hoje=date.today(),
-        profissionais=profissionais,
-        preferida=preferida,
-        horarios=horarios,
+        seguidos=seguidos,
+        com_espera=com_espera,
         hora=hora,
-        hora_pedida=hora_pedida,
+        plano=plano,
         profissional_clicada=profissional_clicada,
         nome=nome,
         telefone=telefone,

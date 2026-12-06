@@ -1,0 +1,28 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Cancelar serviço{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('conta.meus_agendamentos') }}">← Voltar</a>
+<h1 class="titulo">Cancelar {{ s.servico }}?</h1>
+
+<dl class="resumo">
+  <div><dt>Serviço</dt><dd>{{ s.servico }}</dd></div>
+  <div><dt>Quando</dt><dd>{{ s.data_hora_inicio | data_hora }}</dd></div>
+  <div><dt>Com</dt><dd>{{ s.profissional }}</dd></div>
+</dl>
+
+{% if espera %}
+<div class="aviso-espera">
+  <strong>⚠️ Atenção: você vai ficar esperando.</strong>
+  <p>Se cancelar {{ s.servico }}, vai ter <strong>{{ espera | duracao }} de espera</strong> entre
+    {{ vizinhos.antes.servico }} (termina às {{ vizinhos.antes.data_hora_fim | hora }}) e
+    {{ vizinhos.depois.servico }} (começa às {{ vizinhos.depois.data_hora_inicio | hora }}).</p>
+  <p>Se preferir, cancele também o que vem depois e agende de novo em outro horário.</p>
+</div>
+{% endif %}
+
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="botao-principal">{{ "Cancelar mesmo assim" if espera else "Sim, cancelar" }}</button>
+</form>
+<a class="botao-texto" href="{{ url_for('conta.meus_agendamentos') }}">Não, manter</a>
+{% endblock %}

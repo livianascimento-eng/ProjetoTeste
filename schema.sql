@@ -13,10 +13,13 @@ CREATE TABLE IF NOT EXISTS clientes (
     id          INTEGER PRIMARY KEY,
     nome        TEXT    NOT NULL CHECK (length(trim(nome)) > 0),
     telefone    TEXT    NOT NULL UNIQUE,
-    email       TEXT,
+    email       TEXT,   -- login do site (só quem criou conta tem e-mail e senha)
     observacoes TEXT,
-    criado_em   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+    criado_em   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    senha_hash  TEXT
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clientes_email ON clientes (email) WHERE email IS NOT NULL;
 
 -- Quem atende. Cada profissional cuida de UMA área (Cabelo, Unhas, ...)
 CREATE TABLE IF NOT EXISTS profissionais (
@@ -53,6 +56,7 @@ CREATE TABLE IF NOT EXISTS agendamentos (
     criado_em        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
     origem           TEXT    NOT NULL DEFAULT 'site'
         CHECK (origem IN ('site', 'recepcao')),
+    visita_id        INTEGER,  -- liga os serviços marcados juntos (id do 1º agendamento)
     CHECK (data_hora_fim > data_hora_inicio)
 );
 
@@ -71,6 +75,9 @@ CREATE INDEX IF NOT EXISTS idx_agendamentos_profissional_inicio
 CREATE INDEX IF NOT EXISTS idx_agendamentos_cliente
     ON agendamentos (cliente_id);
 
+CREATE INDEX IF NOT EXISTS idx_agendamentos_visita
+    ON agendamentos (visita_id);
+
 -- Bloqueios pontuais (folga, médico, férias, feriado). profissional_id NULL = todas.
 CREATE TABLE IF NOT EXISTS bloqueios (
     id              INTEGER PRIMARY KEY,
@@ -87,4 +94,4 @@ CREATE TABLE IF NOT EXISTS bloqueios (
 CREATE INDEX IF NOT EXISTS idx_bloqueios_periodo ON bloqueios (inicio, fim);
 
 -- Versão do banco = número da última migração em migracoes/
-PRAGMA user_version = 2;
+PRAGMA user_version = 4;

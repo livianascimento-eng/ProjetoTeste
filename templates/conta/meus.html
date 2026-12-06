@@ -1,0 +1,50 @@
+{% extends "cliente/base.html" %}
+{% block titulo %}Meus agendamentos{% endblock %}
+{% block conteudo %}
+<h1 class="titulo">Meus agendamentos</h1>
+
+{% for mensagem in get_flashed_messages() %}<p class="aviso-ok">{{ mensagem }}</p>{% endfor %}
+
+<p class="secao">Próximos</p>
+{% for v in proximas %}
+<div class="visita-cliente">
+  <p class="visita-dia">{{ v.dia | dia_por_extenso }}</p>
+  <ol class="linha-do-tempo">
+    {% for s in v.servicos %}
+    <li class="{{ 'cancelado' if s.status in ('cancelado', 'faltou') }}">
+      <span class="hora">{{ s.data_hora_inicio | hora }}</span>
+      <span class="o-que"><strong>{{ s.servico }}</strong> com {{ s.profissional }}
+        {% if s.status == "cancelado" %}<small>Cancelado</small>{% endif %}
+      </span>
+      {% if s.id in v.cancelaveis %}
+      <a class="link-cancelar" href="{{ url_for('conta.cancelar', agendamento_id=s.id) }}">Cancelar</a>
+      {% else %}
+      <span class="valor">{{ s.preco | reais }}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="visita-total">Total: <strong>{{ v.total | reais }}</strong></p>
+</div>
+{% else %}
+<p class="vazio">Você não tem horários marcados.</p>
+{% endfor %}
+
+<a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar um horário</a>
+<p class="nota">Dá para cancelar pelo site até {{ antecedencia }}h antes. Depois disso, fale com o salão pelo WhatsApp.</p>
+
+{% if historico %}
+<p class="secao">Histórico</p>
+{% for v in historico %}
+<div class="visita-cliente passada">
+  <p class="visita-dia">{{ v.dia | dia_por_extenso }}</p>
+  <ul class="historico">
+    {% for s in v.servicos %}
+    <li>{{ s.servico }} com {{ s.profissional }}
+      {% if s.status == "cancelado" %}· cancelado{% elif s.status == "faltou" %}· falta{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

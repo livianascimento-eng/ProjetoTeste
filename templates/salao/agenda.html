@@ -73,7 +73,7 @@
           {% if f.livre_para_agendar and p.ativo %}
           <a class="grade-celula livre"
              style="grid-row: {{ f.linha }} / span {{ linhas_por_faixa }}; grid-column: {{ loop.index + 1 }};"
-             href="{{ url_for('salao.novo_agendamento', data=dia.isoformat(), profissional=p.id, hora=f.hora) }}"
+             href="{{ url_for('salao.novo_agendamento', data=dia.isoformat(), profissional_clicada=p.id, hora=f.hora) }}"
              title="Agendar com {{ p.nome }} às {{ f.hora }}"><span>+</span></a>
           {% else %}
           <div class="grade-celula"
@@ -158,6 +158,18 @@
   <form method="dialog"><button class="fechar" aria-label="Fechar">×</button></form>
   <span class="status status-{{ a.status }}">{{ "Agendado" if a.status == "agendado" else "Concluído" }}</span>
   <h3>{{ a.cliente }}</h3>
+  {% set visita = visitas.get(a.visita_id, []) %}
+  {% if visita|length > 1 %}
+  <p class="secao">Visita completa</p>
+  <ol class="visita">
+    {% for v in visita %}
+    <li class="{{ 'atual' if v.id == a.id }} {{ 'cancelada' if v.status in ('cancelado', 'faltou') }}">
+      <span class="hora">{{ v.data_hora_inicio | hora }}</span>
+      <span>{{ v.servicos }} · {{ v.profissional }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
   <dl class="resumo">
     <div><dt>Telefone</dt><dd>{{ a.telefone | telefone }}</dd></div>
     <div><dt>Serviço</dt><dd>{{ a.servicos or "—" }}</dd></div>
@@ -171,7 +183,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if a.status == "agendado" %}
     <button name="status" value="cancelado" class="botao-secundario"
-            onclick='return confirm({{ ("Cancelar o atendimento de " ~ a.cliente ~ "?") | tojson }})'>Cancelar atendimento</button>
+            onclick='return confirm({{ ("Cancelar " ~ (a.servicos or "o atendimento") ~ " de " ~ a.cliente ~ "?") | tojson }})'>Cancelar {{ "este serviço" if visita|length > 1 else "atendimento" }}</button>
     {% endif %}
     <button name="status" value="faltou" class="botao-secundario"
             onclick='return confirm({{ ("Marcar que " ~ a.cliente ~ " faltou?") | tojson }})'>Marcar falta</button>

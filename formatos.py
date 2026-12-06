@@ -34,6 +34,14 @@ def hora(valor):
     return para_datetime(valor).strftime("%H:%M")
 
 
+def duracao(minutos):
+    """45 -> '45 min' ; 60 -> '1h' ; 105 -> '1h45'"""
+    horas, resto = divmod(int(minutos), 60)
+    if not horas:
+        return f"{resto} min"
+    return f"{horas}h{resto:02d}" if resto else f"{horas}h"
+
+
 def periodo(inicio, fim):
     """Descreve um bloqueio de um jeito fácil de ler:
     dias inteiros  -> '09/12 (dia inteiro)'  ou  '15/01 a 30/01'
@@ -48,6 +56,16 @@ def periodo(inicio, fim):
     if inicio.date() == fim.date():
         return f"{inicio:%d/%m} · {inicio:%H:%M} às {fim:%H:%M}"
     return f"{inicio:%d/%m %H:%M} até {fim:%d/%m %H:%M}"
+
+
+def minutos(quantidade):
+    """Para somar minutos a um horário dentro dos templates: momento + 45 | minutos"""
+    return timedelta(minutes=quantidade)
+
+
+def data_texto(texto):
+    """'2026-12-07' -> date(2026, 12, 7)"""
+    return datetime.strptime(texto, "%Y-%m-%d").date()
 
 
 def dia_curto(dia):

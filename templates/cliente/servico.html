@@ -1,8 +1,9 @@
 {% extends "cliente/base.html" %}
-{% block titulo %}Escolha o serviço{% endblock %}
+{% block titulo %}Escolha os serviços{% endblock %}
 {% block conteudo %}
 <a class="voltar" href="{{ url_for('cliente.inicio') }}">← Voltar</a>
 <h1 class="titulo">O que vamos fazer, {{ primeiro_nome }}?</h1>
+<p class="texto-apoio">Pode escolher mais de um. Toque de novo para tirar.</p>
 
 {% if not areas %}
   <p class="vazio">Ainda não há serviços disponíveis.</p>
@@ -15,16 +16,30 @@
 
 <div class="lista-servicos">
   {% for s in servicos %}
-  <a class="item-servico {{ 'selecionado' if s.id == selecionado }}"
-     href="{{ url_for('cliente.escolher_servico', servico_id=s.id) }}">
+  {% set marcado = s.id in ids_escolhidos %}
+  <a class="item-servico {{ 'selecionado' if marcado }}"
+     href="{{ url_for('cliente.alternar_servico', servico_id=s.id, area=area) }}">
+    <span class="marcador" aria-hidden="true">{{ "✓" if marcado else "+" }}</span>
     <span class="item-info">
       <strong>{{ s.nome }}</strong>
-      <small>{{ s.duracao_minutos }} min{% if s.descricao %} · {{ s.descricao }}{% endif %}</small>
+      <small>{{ s.duracao_minutos | duracao }}{% if s.descricao %} · {{ s.descricao }}{% endif %}</small>
     </span>
     <span class="item-preco">{{ s.preco_centavos | reais }}</span>
-    <span class="seta" aria-hidden="true">›</span>
   </a>
   {% endfor %}
 </div>
+
+{% if escolhidos %}
+<div class="carrinho">
+  <div class="carrinho-itens">
+    {% for s in escolhidos %}<span class="chip-escolhido">{{ s.nome }}</span>{% endfor %}
+  </div>
+  <p class="carrinho-total">
+    {{ resumo.quantidade }} serviço{{ "s" if resumo.quantidade > 1 }} ·
+    {{ resumo.duracao | duracao }} · <strong>{{ resumo.preco | reais }}</strong>
+  </p>
+  <a class="botao-principal" href="{{ url_for('cliente.horario') }}">Escolher horário <span aria-hidden="true">→</span></a>
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}

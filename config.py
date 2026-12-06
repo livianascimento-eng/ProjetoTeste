@@ -29,6 +29,12 @@ ALMOCO = (time(12, 0), time(13, 0))
 DIAS_COM_ALMOCO = {0, 1, 2, 3, 4}  # sábado fecha às 14h, então não tem almoço
 
 INTERVALO_MINUTOS = 30  # de quanto em quanto tempo os horários aparecem
+ESPERA_MAXIMA_MINUTOS = 60  # espera máxima oferecida entre um serviço e outro da mesma visita
+ANTECEDENCIA_CANCELAMENTO_HORAS = 2  # a cliente cancela pelo site até X horas antes
+
+# E-mail: "terminal" = só mostra o e-mail no terminal (para testar sem configurar nada).
+# Na etapa 6 entra o modo "smtp", que envia de verdade.
+MODO_EMAIL = os.environ.get("MODO_EMAIL", "terminal")
 DIAS_A_FRENTE = 14      # até quantos dias no futuro dá para agendar
 
 # Segurança: os valores secretos ficam no arquivo .env, que NÃO vai para o GitHub

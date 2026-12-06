@@ -1,18 +1,27 @@
 {% extends "cliente/base.html" %}
 {% block titulo %}Agendado!{% endblock %}
 {% block conteudo %}
+{% set primeiro = servicos[0] %}
 <div class="sucesso">
   <div class="selo" aria-hidden="true">✓</div>
-  <h1 class="titulo">Agendado, {{ a.cliente.split()[0] }}!</h1>
-  <p class="texto-apoio">Te esperamos {{ inicio.date() | dia_por_extenso }}, às {{ inicio.strftime('%H:%M') }}.</p>
+  <h1 class="titulo">Agendado, {{ primeiro.cliente.split()[0] }}!</h1>
+  <p class="texto-apoio">Te esperamos {{ primeiro.data_hora_inicio[:10] | data_texto | dia_por_extenso }}, às {{ primeiro.data_hora_inicio | hora }}.</p>
+
+  <ol class="linha-do-tempo">
+    {% for s in servicos %}
+    <li>
+      <span class="hora">{{ s.data_hora_inicio | hora }}</span>
+      <span class="o-que"><strong>{{ s.servico }}</strong> com {{ s.profissional }}</span>
+      <span class="valor">{{ s.preco | reais }}</span>
+    </li>
+    {% endfor %}
+  </ol>
 
   <dl class="resumo">
-    <div><dt>Serviço</dt><dd>{{ a.servico }}</dd></div>
-    <div><dt>Profissional</dt><dd>{{ a.profissional }}</dd></div>
-    <div class="total"><dt>Valor</dt><dd>{{ a.preco | reais }}</dd></div>
+    <div class="total"><dt>Total</dt><dd>{{ servicos | sum(attribute="preco") | reais }}</dd></div>
   </dl>
 
-  <a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar outro serviço</a>
+  <a class="botao-principal" href="{{ url_for('cliente.servico') }}">Agendar outra visita</a>
   <a class="botao-texto" href="{{ url_for('cliente.inicio') }}">Voltar ao início</a>
 </div>
 {% endblock %}

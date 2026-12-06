@@ -1,18 +1,31 @@
-"""Regras da agenda: horários livres e escolha automática de profissional.
+"""Regras da agenda: horários livres, encaixe de vários serviços e escolha de profissional.
 
 Uma profissional está OCUPADA num horário se ali houver:
 - um agendamento (agendado ou concluído),
 - um bloqueio dela ou de "todas" (folga, médico, férias, feriado...),
 - a pausa de almoço do salão.
+
+Vários serviços na mesma visita:
+- serviços da MESMA ÁREA (ex.: corte + escova) ficam com a MESMA profissional,
+  um logo depois do outro. Isso forma um "bloco".
+- os blocos de áreas diferentes vêm em sequência, na ordem em que a cliente escolheu.
+- o ideal é tudo seguido; se não der, pode haver espera entre os blocos
+  (até ESPERA_MAXIMA_MINUTOS).
 """
 from datetime import date, datetime, timedelta
 
-from config import ALMOCO, DIAS_A_FRENTE, DIAS_COM_ALMOCO, HORARIOS, INTERVALO_MINUTOS
+from config import (
+    ALMOCO, DIAS_A_FRENTE, DIAS_COM_ALMOCO, ESPERA_MAXIMA_MINUTOS, HORARIOS, INTERVALO_MINUTOS,
+)
 from formatos import FORMATO_BANCO
 
 # Status que ocupam o horário. Cancelado e faltou liberam a vaga.
 STATUS_OCUPADO = ("agendado", "concluido")
 
+PASSO_ESPERA = 15  # a espera entre serviços anda de 15 em 15 minutos
+
+
+# ---------- Horário do salão ----------
 
 def horario_do_dia(dia):
     """(abertura, fechamento) do salão nesse dia, ou None se estiver fechado."""
@@ -36,15 +49,7 @@ def dias_disponiveis(hoje=None):
     return [d for d in dias if horario_do_dia(d)]
 
 
-def profissionais_da_area(db, area, profissional_id=None):
-    """Profissionais ativas de uma área (ou só a escolhida)."""
-    sql = "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ?"
-    parametros = [area]
-    if profissional_id:
-        sql += " AND id = ?"
-        parametros.append(profissional_id)
-    return db.execute(sql + " ORDER BY nome", parametros).fetchall()
-
+# ---------- O que ocupa cada profissional ----------
 
 def bloqueios_do_dia(db, dia):
     """Bloqueios que encostam nesse dia (de qualquer profissional ou de todas)."""
@@ -114,29 +119,6 @@ def esta_livre(horarios_ocupados, inicio, fim):
     return all(not (ocup_ini < fim and ocup_fim > inicio) for ocup_ini, ocup_fim in horarios_ocupados)
 
 
-def horarios_livres(db, servico, dia, profissional_id=None, agora=None):
-    """Lista os horários do dia em que pelo menos uma profissional da área está livre."""
-    agora = agora or datetime.now()
-    horario = horario_do_dia(dia)
-    if horario is None:
-        return []
-    abertura, fechamento = horario
-
-    profissionais = profissionais_da_area(db, servico["area"], profissional_id)
-    ocupacoes = ocupacoes_do_dia(db, [p["id"] for p in profissionais], dia)
-    duracao = timedelta(minutes=servico["duracao_minutos"])
-
-    horarios = []
-    inicio = abertura
-    while inicio + duracao <= fechamento:
-        if inicio > agora:
-            livres = [p for p in profissionais if esta_livre(ocupacoes[p["id"]], inicio, inicio + duracao)]
-            if livres:
-                horarios.append(inicio.strftime("%H:%M"))
-        inicio += timedelta(minutes=INTERVALO_MINUTOS)
-    return horarios
-
-
 def contar_atendimentos(db, ids_profissionais, dia):
     """Quantos atendimentos cada profissional tem no dia (para dividir o trabalho)."""
     inicio_dia = datetime.combine(dia, datetime.min.time())
@@ -153,17 +135,203 @@ def contar_atendimentos(db, ids_profissionais, dia):
     return contagem
 
 
-def escolher_profissional(db, servico, inicio, profissional_id=None):
-    """Escolhe quem vai atender. Se houver preferência, usa ela (se estiver livre).
-    Sem preferência: entre as livres, fica com quem tem menos atendimentos no dia.
-    Devolve None se ninguém estiver livre."""
-    fim = inicio + timedelta(minutes=servico["duracao_minutos"])
-    profissionais = profissionais_da_area(db, servico["area"], profissional_id)
-    ids = [p["id"] for p in profissionais]
-    ocupacoes = ocupacoes_do_dia(db, ids, inicio.date())
+# ---------- Encaixe dos serviços ----------
 
-    livres = [p for p in profissionais if esta_livre(ocupacoes[p["id"]], inicio, fim)]
-    if not livres:
+def montar_blocos(servicos):
+    """Junta os serviços da mesma área num bloco (mesma profissional, um seguido do outro).
+    Os blocos ficam na ordem em que cada área apareceu na escolha da cliente."""
+    blocos = []
+    for servico in servicos:
+        bloco = next((b for b in blocos if b["area"] == servico["area"]), None)
+        if bloco is None:
+            bloco = {"area": servico["area"], "servicos": []}
+            blocos.append(bloco)
+        bloco["servicos"].append(servico)
+    for bloco in blocos:
+        bloco["duracao"] = sum(s["duracao_minutos"] for s in bloco["servicos"])
+    return blocos
+
+
+def _preparar_dia(db, blocos, dia, preferencias):
+    """Carrega de uma vez só o que o encaixe precisa saber sobre o dia."""
+    horario = horario_do_dia(dia)
+    if horario is None:
         return None
-    contagem = contar_atendimentos(db, ids, inicio.date())
-    return min(livres, key=lambda p: (contagem[p["id"]], p["nome"]))
+
+    candidatas = {}
+    for bloco in blocos:
+        sql = "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ?"
+        parametros = [bloco["area"]]
+        preferida = (preferencias or {}).get(bloco["area"])
+        if preferida:
+            sql += " AND id = ?"
+            parametros.append(preferida)
+        candidatas[bloco["area"]] = db.execute(sql + " ORDER BY nome", parametros).fetchall()
+
+    ids = [p["id"] for lista in candidatas.values() for p in lista]
+    return {
+        "blocos": blocos,
+        "abertura": horario[0],
+        "fechamento": horario[1],
+        "candidatas": candidatas,
+        "ocupacoes": ocupacoes_do_dia(db, ids, dia),
+        "contagem": contar_atendimentos(db, ids, dia),
+    }
+
+
+def _tentar_plano(dia_info, inicio, espera_maxima):
+    """Tenta encaixar todos os blocos começando em `inicio`.
+    Entre um bloco e outro aceita esperar até `espera_maxima` minutos (0 = tudo seguido).
+    Devolve o plano ou None."""
+    momento = inicio
+    passos = []
+    esperas = []
+
+    for indice, bloco in enumerate(dia_info["blocos"]):
+        duracao = timedelta(minutes=bloco["duracao"])
+        limite = 0 if indice == 0 else espera_maxima  # o 1º bloco começa exatamente na hora escolhida
+        encaixe = None
+
+        for espera in range(0, limite + 1, PASSO_ESPERA):
+            comeco = momento + timedelta(minutes=espera)
+            if comeco + duracao > dia_info["fechamento"]:
+                break
+            livres = [
+                p for p in dia_info["candidatas"][bloco["area"]]
+                if esta_livre(dia_info["ocupacoes"][p["id"]], comeco, comeco + duracao)
+            ]
+            if livres:
+                # Entre as livres, quem tem menos atendimentos no dia
+                escolhida = min(livres, key=lambda p: (dia_info["contagem"][p["id"]], p["nome"]))
+                encaixe = (comeco, escolhida, espera)
+                break
+
+        if encaixe is None:
+            return None
+
+        comeco, profissional, espera = encaixe
+        if espera:
+            esperas.append({"antes_de": bloco["servicos"][0]["nome"], "minutos": espera})
+        passos.append({"bloco": bloco, "profissional": profissional,
+                       "inicio": comeco, "fim": comeco + duracao})
+        momento = comeco + duracao
+
+    return {
+        "hora": inicio.strftime("%H:%M"),
+        "passos": passos,
+        "esperas": esperas,
+        "espera_total": sum(e["minutos"] for e in esperas),
+        "fim": momento,
+    }
+
+
+def opcoes_do_dia(db, servicos, dia, preferencias=None, agora=None):
+    """Horários de início possíveis no dia.
+    Devolve (seguidos, com_espera): planos com tudo seguido e planos com espera.
+    Os com espera só aparecem para horários em que não dá para fazer tudo seguido."""
+    agora = agora or datetime.now()
+    blocos = montar_blocos(servicos)
+    dia_info = _preparar_dia(db, blocos, dia, preferencias) if blocos else None
+    if dia_info is None:
+        return [], []
+
+    seguidos, com_espera = [], []
+    inicio = dia_info["abertura"]
+    while inicio < dia_info["fechamento"]:
+        if inicio > agora:
+            plano = _tentar_plano(dia_info, inicio, 0)
+            if plano:
+                seguidos.append(plano)
+            else:
+                plano = _tentar_plano(dia_info, inicio, ESPERA_MAXIMA_MINUTOS)
+                if plano:
+                    com_espera.append(plano)
+        inicio += timedelta(minutes=INTERVALO_MINUTOS)
+    return seguidos, com_espera
+
+
+def plano_para(db, servicos, dia, hora, preferencias=None, agora=None):
+    """O plano para um horário de início específico (seguido se der, senão com espera)."""
+    seguidos, com_espera = opcoes_do_dia(db, servicos, dia, preferencias, agora)
+    return next((p for p in seguidos + com_espera if p["hora"] == hora), None)
+
+
+def primeiro_dia_seguido(db, servicos, preferencias=None, depois_de=None):
+    """Primeiro dia (depois de `depois_de`) em que dá para fazer tudo seguido."""
+    for dia in dias_disponiveis():
+        if depois_de and dia <= depois_de:
+            continue
+        seguidos, _ = opcoes_do_dia(db, servicos, dia, preferencias)
+        if seguidos:
+            return dia
+    return None
+
+
+# ---------- Gravação ----------
+
+def cliente_por_telefone(db, nome, telefone):
+    """Mesma cliente = mesmo telefone. Se ainda não existir, cadastra."""
+    cliente = db.execute("SELECT id FROM clientes WHERE telefone = ?", (telefone,)).fetchone()
+    if cliente:
+        return cliente["id"]
+    return db.execute(
+        "INSERT INTO clientes (nome, telefone) VALUES (?, ?)", (nome, telefone)
+    ).lastrowid
+
+
+def criar_visita(db, cliente_id, plano, origem, observacoes=None):
+    """Grava cada serviço do plano como um agendamento, todos ligados pela mesma visita.
+    Devolve o visita_id (id do primeiro agendamento)."""
+    visita_id = None
+    for passo in plano["passos"]:
+        momento = passo["inicio"]
+        for servico in passo["bloco"]["servicos"]:
+            fim = momento + timedelta(minutes=servico["duracao_minutos"])
+            agendamento_id = db.execute(
+                "INSERT INTO agendamentos (cliente_id, profissional_id, data_hora_inicio, "
+                "data_hora_fim, observacoes, origem, visita_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    cliente_id,
+                    passo["profissional"]["id"],
+                    momento.strftime(FORMATO_BANCO),
+                    fim.strftime(FORMATO_BANCO),
+                    observacoes if visita_id is None else None,
+                    origem,
+                    visita_id,
+                ),
+            ).lastrowid
+            if visita_id is None:
+                visita_id = agendamento_id
+                db.execute("UPDATE agendamentos SET visita_id = ? WHERE id = ?", (visita_id, visita_id))
+            db.execute(
+                "INSERT INTO agendamento_servicos "
+                "(agendamento_id, servico_id, preco_cobrado_centavos) VALUES (?, ?, ?)",
+                (agendamento_id, servico["id"], servico["preco_centavos"]),
+            )
+            momento = fim
+    db.commit()
+    return visita_id
+
+
+def espera_ao_cancelar(db, agendamento_id):
+    """Quantos minutos de espera a cliente passaria a ter se esse serviço fosse cancelado.
+    Só acontece quando o serviço está no MEIO da visita (vai ser usado na etapa 5)."""
+    agendamento = db.execute(
+        "SELECT visita_id FROM agendamentos WHERE id = ?", (agendamento_id,)
+    ).fetchone()
+    if agendamento is None:
+        return 0
+    servicos = db.execute(
+        "SELECT id, data_hora_inicio, data_hora_fim FROM agendamentos "
+        "WHERE visita_id = ? AND status IN ('agendado', 'concluido') ORDER BY data_hora_inicio",
+        (agendamento["visita_id"],),
+    ).fetchall()
+    ids = [s["id"] for s in servicos]
+    if agendamento_id not in ids:
+        return 0
+    posicao = ids.index(agendamento_id)
+    if posicao == 0 or posicao == len(ids) - 1:
+        return 0  # primeiro ou último: não cria espera
+    fim_anterior = datetime.strptime(servicos[posicao - 1]["data_hora_fim"], FORMATO_BANCO)
+    inicio_seguinte = datetime.strptime(servicos[posicao + 1]["data_hora_inicio"], FORMATO_BANCO)
+    return int((inicio_seguinte - fim_anterior).total_seconds() // 60)

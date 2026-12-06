@@ -806,3 +806,146 @@ tr:hover td { background: #fffafa; }
 }
 .grade-bloqueio { cursor: pointer; }
 .grade-bloqueio:hover { filter: brightness(.96); }
+
+/* ---------- Vários serviços (site da cliente) ---------- */
+.marcador {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rosa);
+  color: var(--rosa-escuro);
+  font-weight: 900;
+}
+.item-servico.selecionado .marcador { background: var(--rosa-escuro); border-color: var(--rosa-escuro); color: #fff; }
+
+.carrinho {
+  position: sticky;
+  bottom: 1rem;
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--superficie);
+  border: 1.5px solid var(--rosa);
+  box-shadow: var(--sombra-forte);
+}
+.carrinho-itens { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip-escolhido {
+  padding: .2rem .7rem;
+  border-radius: 999px;
+  background: var(--rosa-claro);
+  color: var(--rosa-mais-escuro);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.carrinho-total { margin: .6rem 0 .8rem; color: var(--texto-suave); }
+.carrinho-total strong { color: var(--rosa-escuro); }
+
+.sem-seguido { padding: 1rem; border-radius: 16px; background: var(--fundo); }
+.sem-seguido > p:first-child { margin-top: 0; }
+.ou { color: var(--texto-suave); margin: 1.25rem 0 .6rem; }
+.lista-espera { display: flex; flex-direction: column; gap: .5rem; }
+.opcao-espera {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .8rem 1rem;
+  border: 1.5px solid var(--borda);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+.opcao-espera:hover { border-color: var(--rosa); }
+.opcao-espera strong { font-size: 1.1rem; }
+.opcao-espera span:not(.seta) { flex: 1; color: var(--texto-suave); font-size: .9rem; }
+
+.linha-do-tempo { list-style: none; margin: 0 0 1rem; padding: 0; }
+.linha-do-tempo li {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .75rem 0;
+  border-bottom: 1px solid var(--borda);
+}
+.linha-do-tempo .hora { font-weight: 900; color: var(--rosa-escuro); min-width: 3.2rem; }
+.linha-do-tempo .o-que { flex: 1; }
+.linha-do-tempo .valor { color: var(--texto-suave); white-space: nowrap; }
+.linha-do-tempo li.espera {
+  justify-content: center;
+  color: var(--dourado);
+  font-weight: 700;
+  font-size: .9rem;
+  background: #fff8ee;
+  border-radius: 10px;
+  border-bottom: none;
+  margin: .4rem 0;
+  padding: .45rem;
+}
+
+/* Visita no cartãozinho da agenda */
+.visita { list-style: none; padding: 0; margin: 0 0 1rem; }
+.visita li { display: flex; gap: .75rem; padding: .35rem 0; font-size: .9rem; }
+.visita li.atual { font-weight: 900; }
+.visita li.cancelada { opacity: .5; text-decoration: line-through; }
+.visita .hora { color: var(--rosa-escuro); font-weight: 700; min-width: 3rem; }
+
+/* ---------- Conta da cliente ---------- */
+.barra-conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--borda);
+  font-size: .9rem;
+}
+.barra-conta span { margin-right: auto; color: var(--texto-suave); }
+.barra-conta a { color: var(--rosa-escuro); font-weight: 700; text-decoration: none; }
+.barra-conta a:hover { text-decoration: underline; }
+
+.botao-contorno {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  border: 1.5px solid var(--rosa-escuro);
+  border-radius: 14px;
+  color: var(--rosa-escuro);
+  font-weight: 900;
+  text-decoration: none;
+}
+.botao-contorno:hover { background: var(--rosa-claro); }
+
+.separador { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; color: var(--texto-suave); font-size: .85rem; }
+.separador::before, .separador::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
+
+.aviso-ok {
+  background: #eef7f1;
+  color: #2f6b47;
+  border-left: 4px solid #3f7a55;
+  padding: .8rem 1rem;
+  border-radius: 10px;
+}
+.aviso-espera {
+  background: #fff6e5;
+  border-left: 4px solid var(--dourado);
+  border-radius: 10px;
+  padding: .9rem 1.1rem;
+  margin-bottom: 1.25rem;
+}
+.aviso-espera p { margin: .4rem 0 0; }
+
+.visita-cliente { padding: 1rem 1.1rem; border: 1px solid var(--borda); border-radius: 16px; margin-bottom: .9rem; }
+.visita-cliente.passada { opacity: .75; }
+.visita-dia { margin: 0 0 .25rem; font-weight: 900; }
+.visita-dia::first-letter { text-transform: uppercase; }
+.visita-total { margin: .5rem 0 0; text-align: right; color: var(--texto-suave); }
+.linha-do-tempo li.cancelado { opacity: .5; }
+.linha-do-tempo li.cancelado strong { text-decoration: line-through; }
+.link-cancelar { color: #b04a4a; font-weight: 700; font-size: .85rem; text-decoration: none; }
+.link-cancelar:hover { text-decoration: underline; }
+.historico { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--texto-suave); font-size: .9rem; }

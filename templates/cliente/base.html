@@ -25,9 +25,18 @@
     </aside>
 
     <main class="cartao">
+      {% if cliente_atual %}
+      <nav class="barra-conta">
+        <span>Olá, <strong>{{ cliente_atual.nome.split()[0] }}</strong></span>
+        <a href="{{ url_for('cliente.servico') }}">Agendar</a>
+        <a href="{{ url_for('conta.meus_agendamentos') }}">Meus agendamentos</a>
+        <a href="{{ url_for('conta.sair') }}">Sair</a>
+      </nav>
+      {% endif %}
+
       {% if passo %}
       <ol class="progresso">
-        {% for rotulo in ["Você", "Serviço", "Horário", "Confirmar"] %}
+        {% for rotulo in ["Serviço", "Horário", "Confirmar"] %}
         <li class="{{ 'feito' if loop.index < passo }} {{ 'atual' if loop.index == passo }}">
           <span class="bolinha">{{ "✓" if loop.index < passo else loop.index }}</span>
           <span class="rotulo-passo">{{ rotulo }}</span>

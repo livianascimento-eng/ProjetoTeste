@@ -1,19 +1,28 @@
-"""Site de agendamento da cliente, em 4 passos:
-1. Seus dados  ->  2. Serviço  ->  3. Dia e horário  ->  4. Confirmar
+"""Site de agendamento da cliente (precisa estar logada), em 3 passos:
+1. Serviços  ->  2. Dia e horário  ->  3. Confirmar
 
 O que a cliente escolhe vai sendo guardado na "session" (um cookie seguro do
 navegador), para lembrar as escolhas de uma página para a outra.
 """
-from datetime import datetime, timedelta
-
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
-from agenda import dias_disponiveis, escolher_profissional, horarios_livres
+from agenda import (
+    criar_visita, dias_disponiveis, montar_blocos, opcoes_do_dia,
+    plano_para, primeiro_dia_seguido,
+)
 from config import AREAS
+from conta import cliente_logada
 from db import get_db
-from formatos import FORMATO_BANCO, ler_data, so_numeros
+from formatos import ler_data
 
 bp = Blueprint("cliente", __name__)
+
+
+@bp.before_request
+def exigir_conta():
+    """Para agendar, a cliente precisa estar logada."""
+    if not cliente_logada():
+        return redirect(url_for("conta.entrar"))
 
 
 # ---------- Funções auxiliares ----------
@@ -29,88 +38,87 @@ def guardar(**campos):
     session["agendamento"] = dados
 
 
-def servico_escolhido():
-    servico_id = rascunho().get("servico_id")
-    if not servico_id:
-        return None
-    return get_db().execute(
-        "SELECT id, nome, area, preco_centavos, duracao_minutos "
-        "FROM servicos WHERE id = ? AND ativo = 1",
-        (servico_id,),
-    ).fetchone()
-
-
-def profissionais_da_area(area):
-    return get_db().execute(
-        "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ? ORDER BY nome",
-        (area,),
+def servicos_escolhidos():
+    """Os serviços escolhidos, na ordem em que a cliente clicou."""
+    ids = rascunho().get("servico_ids", [])
+    if not ids:
+        return []
+    marcadores = ", ".join("?" for _ in ids)
+    linhas = get_db().execute(
+        f"SELECT id, nome, area, preco_centavos, duracao_minutos FROM servicos "
+        f"WHERE ativo = 1 AND id IN ({marcadores})",
+        ids,
     ).fetchall()
+    por_id = {s["id"]: s for s in linhas}
+    return [por_id[i] for i in ids if i in por_id]
 
 
-# ---------- Passo 1: dados da cliente ----------
+def resumo(servicos):
+    return {
+        "quantidade": len(servicos),
+        "duracao": sum(s["duracao_minutos"] for s in servicos),
+        "preco": sum(s["preco_centavos"] for s in servicos),
+    }
 
-@bp.route("/", methods=["GET", "POST"])
+
+def preferencias():
+    """{área: id da profissional preferida}. Área sem preferência não aparece."""
+    return {area: int(pid) for area, pid in rascunho().get("preferencias", {}).items() if pid}
+
+
+# ---------- Página inicial ----------
+
+@bp.route("/")
 def inicio():
-    erro = None
-    nome = rascunho().get("nome", "")
-    telefone = rascunho().get("telefone", "")
-
-    if request.method == "POST":
-        nome = request.form.get("nome", "").strip()
-        telefone = so_numeros(request.form.get("telefone"))
-
-        if not nome:
-            erro = "Como podemos te chamar?"
-        elif len(telefone) not in (10, 11):
-            erro = "Digite o WhatsApp com DDD. Ex.: (92) 99123-4567"
-        else:
-            guardar(nome=nome, telefone=telefone)
-            return redirect(url_for("cliente.servico"))
-
-    return render_template("cliente/inicio.html", erro=erro, nome=nome, telefone=telefone, passo=1)
+    return redirect(url_for("cliente.servico"))
 
 
-# ---------- Passo 2: serviço ----------
+# ---------- Passo 1: serviços (pode escolher vários) ----------
 
 @bp.route("/servico")
 def servico():
-    if not rascunho().get("telefone"):
-        return redirect(url_for("cliente.inicio"))
-
-    servicos = get_db().execute(
+    todos = get_db().execute(
         "SELECT id, nome, area, descricao, preco_centavos, duracao_minutos "
         "FROM servicos WHERE ativo = 1 ORDER BY nome"
     ).fetchall()
-    areas = [a for a in AREAS if any(s["area"] == a for s in servicos)]
+    areas = [a for a in AREAS if any(s["area"] == a for s in todos)]
 
+    escolhidos = servicos_escolhidos()
     area = request.args.get("area")
     if area not in areas:
-        escolhido = servico_escolhido()
-        area = escolhido["area"] if escolhido else (areas[0] if areas else None)
+        area = escolhidos[-1]["area"] if escolhidos else (areas[0] if areas else None)
 
     return render_template(
         "cliente/servico.html",
         areas=areas,
         area=area,
-        servicos=[s for s in servicos if s["area"] == area],
-        selecionado=rascunho().get("servico_id"),
-        primeiro_nome=rascunho()["nome"].split()[0],
-        passo=2,
+        servicos=[s for s in todos if s["area"] == area],
+        escolhidos=escolhidos,
+        ids_escolhidos=[s["id"] for s in escolhidos],
+        resumo=resumo(escolhidos),
+        primeiro_nome=cliente_logada()["nome"].split()[0],
+        passo=1,
     )
 
 
 @bp.route("/servico/<int:servico_id>")
-def escolher_servico(servico_id):
-    guardar(servico_id=servico_id, profissional_id=None)
-    return redirect(url_for("cliente.horario"))
+def alternar_servico(servico_id):
+    """Clicou num serviço: se não estava escolhido, entra no fim da lista; se estava, sai."""
+    ids = rascunho().get("servico_ids", [])
+    if servico_id in ids:
+        ids.remove(servico_id)
+    else:
+        ids.append(servico_id)
+    guardar(servico_ids=ids, hora=None)
+    return redirect(url_for("cliente.servico", area=request.args.get("area")))
 
 
-# ---------- Passo 3: dia, profissional e horário ----------
+# ---------- Passo 2: dia, profissional e horário ----------
 
 @bp.route("/horario")
 def horario():
-    servico = servico_escolhido()
-    if not rascunho().get("telefone") or not servico:
+    servicos = servicos_escolhidos()
+    if not servicos:
         return redirect(url_for("cliente.servico"))
 
     db = get_db()
@@ -118,36 +126,57 @@ def horario():
     dia = ler_data(request.args.get("data")) or ler_data(rascunho().get("data"))
     if dia not in dias:
         dia = dias[0] if dias else None
+    guardar(data=dia.isoformat() if dia else None)
 
-    profissionais = profissionais_da_area(servico["area"])
-    if "profissional" in request.args:
-        guardar(profissional_id=request.args.get("profissional") or None)
-    preferida_id = rascunho().get("profissional_id")
-    preferida = next((p for p in profissionais if str(p["id"]) == str(preferida_id)), None)
+    # Preferência de profissional, por área
+    blocos = montar_blocos(servicos)
+    prefs = rascunho().get("preferencias", {})
+    if "area" in request.args:
+        prefs[request.args["area"]] = request.args.get("profissional") or None
+        guardar(preferencias=prefs)
 
-    horarios = horarios_livres(db, servico, dia, preferida["id"] if preferida else None) if dia else []
+    escolhas = []
+    for bloco in blocos:
+        profissionais = db.execute(
+            "SELECT id, nome FROM profissionais WHERE ativo = 1 AND area = ? ORDER BY nome",
+            (bloco["area"],),
+        ).fetchall()
+        escolhas.append({
+            "area": bloco["area"],
+            "profissionais": profissionais,
+            "preferida": str(prefs.get(bloco["area"]) or ""),
+        })
+
+    seguidos, com_espera = opcoes_do_dia(db, servicos, dia, preferencias()) if dia else ([], [])
+    sugestao = None
+    if dia and not seguidos:
+        sugestao = primeiro_dia_seguido(db, servicos, preferencias(), depois_de=dia)
 
     return render_template(
         "cliente/horario.html",
-        servico=servico,
+        servicos=servicos,
+        resumo=resumo(servicos),
         dias=dias,
         dia=dia,
-        profissionais=profissionais,
-        preferida=preferida,
-        horarios=horarios,
-        passo=3,
+        escolhas=escolhas,
+        sem_profissional=[e["area"] for e in escolhas if not e["profissionais"]],
+        seguidos=seguidos,
+        com_espera=com_espera,
+        sugestao=sugestao,
+        passo=2,
     )
 
 
-# ---------- Passo 4: confirmar ----------
+# ---------- Passo 3: confirmar ----------
 
 @bp.route("/confirmar", methods=["GET", "POST"])
 def confirmar():
-    servico = servico_escolhido()
-    if not rascunho().get("telefone") or not servico:
+    servicos = servicos_escolhidos()
+    if not servicos:
         return redirect(url_for("cliente.servico"))
 
     db = get_db()
+    cliente = cliente_logada()
 
     # Vindo da tela de horários, o dia e a hora chegam pela URL
     if request.method == "GET" and request.args.get("hora"):
@@ -155,89 +184,47 @@ def confirmar():
 
     dados = rascunho()
     dia = ler_data(dados.get("data"))
-    profissionais = profissionais_da_area(servico["area"])
-    preferida = next(
-        (p for p in profissionais if str(p["id"]) == str(dados.get("profissional_id"))), None
-    )
-    preferida_id = preferida["id"] if preferida else None
+    plano = plano_para(db, servicos, dia, dados.get("hora"), preferencias()) if dia else None
 
-    # Confere se o horário continua livre (outra cliente pode ter pegado)
-    livres = horarios_livres(db, servico, dia, preferida_id) if dia else []
-    if dados.get("hora") not in livres:
+    # Confere se o horário continua possível (outra cliente pode ter pegado)
+    if plano is None:
+        return render_template("cliente/horario_ocupado.html", passo=2)
+
+    if request.method == "GET":
+        # Lembra quanta espera a cliente viu, para não confirmar algo pior do que ela aceitou
+        guardar(espera_vista=plano["espera_total"])
         return render_template(
-            "cliente/horario_ocupado.html", passo=3
+            "cliente/confirmar.html", plano=plano, dia=dia, resumo=resumo(servicos),
+            nome=cliente["nome"], passo=3,
         )
 
-    if request.method == "POST":
-        inicio_atendimento = datetime.combine(dia, datetime.strptime(dados["hora"], "%H:%M").time())
-        profissional = escolher_profissional(db, servico, inicio_atendimento, preferida_id)
-        if profissional is None:
-            return render_template("cliente/horario_ocupado.html", passo=3)
+    if plano["espera_total"] > dados.get("espera_vista", 0):
+        return render_template("cliente/horario_ocupado.html", passo=2)
 
-        # Procura a cliente pelo telefone; se for a primeira vez, cadastra
-        cliente = db.execute(
-            "SELECT id FROM clientes WHERE telefone = ?", (dados["telefone"],)
-        ).fetchone()
-        if cliente:
-            cliente_id = cliente["id"]
-        else:
-            cliente_id = db.execute(
-                "INSERT INTO clientes (nome, telefone) VALUES (?, ?)",
-                (dados["nome"], dados["telefone"]),
-            ).lastrowid
+    visita_id = criar_visita(db, cliente["id"], plano, origem="site")
 
-        fim_atendimento = inicio_atendimento + timedelta(minutes=servico["duracao_minutos"])
-        agendamento_id = db.execute(
-            "INSERT INTO agendamentos "
-            "(cliente_id, profissional_id, data_hora_inicio, data_hora_fim) VALUES (?, ?, ?, ?)",
-            (
-                cliente_id,
-                profissional["id"],
-                inicio_atendimento.strftime(FORMATO_BANCO),
-                fim_atendimento.strftime(FORMATO_BANCO),
-            ),
-        ).lastrowid
-        db.execute(
-            "INSERT INTO agendamento_servicos "
-            "(agendamento_id, servico_id, preco_cobrado_centavos) VALUES (?, ?, ?)",
-            (agendamento_id, servico["id"], servico["preco_centavos"]),
-        )
-        db.commit()
-
-        # Mantém nome e telefone (para agendar outro serviço), limpa o resto
-        session["agendamento"] = {"nome": dados["nome"], "telefone": dados["telefone"]}
-        session["ultimo_agendamento"] = agendamento_id
-        return redirect(url_for("cliente.pronto"))
-
-    return render_template(
-        "cliente/confirmar.html",
-        servico=servico,
-        dia=dia,
-        hora=dados["hora"],
-        preferida=preferida,
-        nome=dados["nome"],
-        passo=4,
-    )
+    session["agendamento"] = {}  # limpa as escolhas para o próximo agendamento
+    session["ultima_visita"] = visita_id
+    return redirect(url_for("cliente.pronto"))
 
 
 @bp.route("/pronto")
 def pronto():
-    agendamento_id = session.get("ultimo_agendamento")
-    agendamento = get_db().execute(
+    visita_id = session.get("ultima_visita")
+    servicos = get_db().execute(
         """
-        SELECT a.data_hora_inicio, c.nome AS cliente, p.nome AS profissional,
+        SELECT a.data_hora_inicio, a.data_hora_fim, c.nome AS cliente, p.nome AS profissional,
                s.nome AS servico, ags.preco_cobrado_centavos AS preco
         FROM agendamentos a
         JOIN clientes c ON c.id = a.cliente_id
         JOIN profissionais p ON p.id = a.profissional_id
         JOIN agendamento_servicos ags ON ags.agendamento_id = a.id
         JOIN servicos s ON s.id = ags.servico_id
-        WHERE a.id = ?
+        WHERE a.visita_id = ? AND a.cliente_id = ?
+        ORDER BY a.data_hora_inicio
         """,
-        (agendamento_id,),
-    ).fetchone()
-    if agendamento is None:
+        (visita_id, cliente_logada()["id"]),
+    ).fetchall()
+    if not servicos:
         return redirect(url_for("cliente.inicio"))
-
-    inicio_atendimento = datetime.strptime(agendamento["data_hora_inicio"], FORMATO_BANCO)
-    return render_template("cliente/pronto.html", a=agendamento, inicio=inicio_atendimento)
+    return render_template("cliente/pronto.html", servicos=servicos)

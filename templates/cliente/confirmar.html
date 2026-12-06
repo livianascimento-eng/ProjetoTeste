@@ -3,14 +3,30 @@
 {% block conteudo %}
 <a class="voltar" href="{{ url_for('cliente.horario', data=dia.isoformat()) }}">← Trocar horário</a>
 <h1 class="titulo">Confere se está tudo certo</h1>
+<p class="texto-apoio">{{ dia | dia_por_extenso }} · {{ nome }}</p>
+
+<ol class="linha-do-tempo">
+  {% for passo in plano.passos %}
+    {% set espera = plano.esperas | selectattr("antes_de", "equalto", passo.bloco.servicos[0].nome) | first %}
+    {% if espera and not loop.first %}
+    <li class="espera">⏳ Espera de {{ espera.minutos | duracao }}</li>
+    {% endif %}
+    {% set ns = namespace(momento=passo.inicio) %}
+    {% for s in passo.bloco.servicos %}
+    <li>
+      <span class="hora">{{ ns.momento.strftime('%H:%M') }}</span>
+      <span class="o-que"><strong>{{ s.nome }}</strong> com {{ passo.profissional.nome }}</span>
+      <span class="valor">{{ s.preco_centavos | reais }}</span>
+    </li>
+    {% set ns.momento = ns.momento + s.duracao_minutos | minutos %}
+    {% endfor %}
+  {% endfor %}
+</ol>
 
 <dl class="resumo">
-  <div><dt>Serviço</dt><dd>{{ servico.nome }}</dd></div>
-  <div><dt>Dia</dt><dd>{{ dia | dia_por_extenso }}</dd></div>
-  <div><dt>Horário</dt><dd>{{ hora }} · {{ servico.duracao_minutos }} min</dd></div>
-  <div><dt>Profissional</dt><dd>{{ preferida.nome if preferida else "A primeira disponível" }}</dd></div>
-  <div><dt>Nome</dt><dd>{{ nome }}</dd></div>
-  <div class="total"><dt>Valor</dt><dd>{{ servico.preco_centavos | reais }}</dd></div>
+  <div><dt>Termina às</dt><dd>{{ plano.fim.strftime('%H:%M') }}</dd></div>
+  {% if plano.espera_total %}<div><dt>Espera no total</dt><dd>{{ plano.espera_total | duracao }}</dd></div>{% endif %}
+  <div class="total"><dt>Total</dt><dd>{{ resumo.preco | reais }}</dd></div>
 </dl>
 
 <form method="post">

@@ -3,14 +3,19 @@
 {% block conteudo %}
 <style>
   /* Estilos só desta tela */
-  .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 1rem; align-items: end; }
-  .filtros .campo { margin: 0; }
+  .escolha-servicos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .25rem 1.5rem; }
+  .escolha-servicos h3 { grid-column: 1 / -1; margin: .75rem 0 .25rem; font-size: .8rem; text-transform: uppercase;
+                         letter-spacing: .8px; color: var(--dourado); }
+  .opcao-servico { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; cursor: pointer; }
+  .opcao-servico input { width: auto; min-height: auto; accent-color: var(--rosa-escuro); }
+  .opcao-servico small { display: inline; margin-left: auto; }
+  .linha-filtros { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-top: 1rem; }
+  .linha-filtros .campo { margin: 0; min-width: 180px; }
   .grade-recepcao { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .5rem; }
   .grade-recepcao .horario.escolhido { background: var(--rosa-escuro); border-color: var(--rosa-escuro); color: #fff; }
-  .escolha { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: .8rem 1rem; margin-bottom: 1.25rem;
+  .escolha { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: .8rem 1rem; margin: 0 0 1rem;
              border-radius: 12px; background: var(--rosa-claro); }
   .escolha strong { color: var(--rosa-mais-escuro); }
-  @media (max-width: 860px) { .filtros { grid-template-columns: 1fr 1fr; } }
 </style>
 
 <header class="cabecalho">
@@ -21,83 +26,105 @@
   </div>
 </header>
 
-{# ---------- 1. Serviço, dia e profissional ---------- #}
+{# ---------- 1. Serviços, dia e profissional ---------- #}
 <section class="bloco">
-  {% if profissional_clicada and not servico %}
-  <p class="escolha">Horário escolhido na agenda: <strong>{{ hora_pedida }}</strong>. Agora escolha o serviço.</p>
+  {% if profissional_clicada and hora %}
+  <p class="escolha">Horário escolhido na agenda: <strong>{{ hora }}</strong> com <strong>{{ profissional_clicada.nome }}</strong>. Agora marque o(s) serviço(s).</p>
   {% endif %}
-  <form method="get" class="filtros">
-    <label class="campo"><span>Serviço</span>
-      <select name="servico" onchange="this.form.submit()" required>
-        <option value="">Escolha...</option>
-        {% for area in areas %}
-        <optgroup label="{{ area }}">
-          {% for s in servicos if s.area == area %}
-          <option value="{{ s.id }}" {{ 'selected' if servico and servico.id == s.id }}>
-            {{ s.nome }} · {{ s.duracao_minutos }} min · {{ s.preco_centavos | reais }}
-          </option>
+
+  <form method="get">
+    {% if hora %}<input type="hidden" name="hora" value="{{ hora }}">{% endif %}
+    {% if profissional_clicada %}<input type="hidden" name="profissional_clicada" value="{{ profissional_clicada.id }}">{% endif %}
+
+    <div class="escolha-servicos">
+      {% for area in areas %}
+      <h3>{{ area }}</h3>
+        {% for s in todos if s.area == area %}
+        <label class="opcao-servico">
+          <input type="checkbox" name="servico" value="{{ s.id }}" {{ 'checked' if s.id in ids }} onchange="this.form.submit()">
+          {{ s.nome }} <small>{{ s.duracao_minutos | duracao }} · {{ s.preco_centavos | reais }}</small>
+        </label>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <div class="linha-filtros">
+      <label class="campo"><span>Dia</span>
+        <input type="date" name="data" value="{{ dia.isoformat() }}" min="{{ hoje.isoformat() }}" onchange="this.form.submit()">
+      </label>
+      {% for e in escolhas %}
+      <label class="campo"><span>Profissional · {{ e.area }}</span>
+        <select name="pref_{{ e.area }}" onchange="this.form.submit()">
+          <option value="">Automático</option>
+          {% for p in e.profissionais %}
+          <option value="{{ p.id }}" {{ 'selected' if e.preferida == p.id|string }}>{{ p.nome }}</option>
           {% endfor %}
-        </optgroup>
-        {% endfor %}
-      </select>
-    </label>
-    <label class="campo"><span>Dia</span>
-      <input type="date" name="data" value="{{ dia.isoformat() }}" min="{{ hoje.isoformat() }}" onchange="this.form.submit()">
-    </label>
-    {% if hora_pedida %}<input type="hidden" name="hora" value="{{ hora_pedida }}">{% endif %}
-    {% if not servico and profissional_clicada %}<input type="hidden" name="profissional" value="{{ profissional_clicada.id }}">{% endif %}
-    <label class="campo"><span>Profissional</span>
-      <select name="profissional" onchange="this.form.submit()" {{ 'disabled' if not servico }}>
-        <option value="">Automático</option>
-        {% for p in profissionais %}
-        <option value="{{ p.id }}" {{ 'selected' if preferida and preferida.id == p.id }}>{{ p.nome }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button type="submit" class="botao-principal compacto">Ver horários</button>
+        </select>
+      </label>
+      {% endfor %}
+      <button type="submit" class="botao-principal compacto">Ver horários</button>
+    </div>
   </form>
 </section>
 
-{# ---------- 2. Horários livres ---------- #}
-{% if servico %}
+{# ---------- 2. Horários ---------- #}
+{% if servicos %}
 <section class="bloco">
-  <h2>Horários livres · {{ dia | dia_por_extenso }}</h2>
+  <h2>Horários · {{ dia | dia_por_extenso }}</h2>
   {% if dia < hoje %}
     <p class="vazio">Esse dia já passou.</p>
-  {% elif not profissionais %}
-    <p class="vazio">Nenhuma profissional ativa atende {{ servico.area }}.</p>
-  {% elif horarios %}
+  {% elif seguidos %}
     <div class="grade-recepcao">
-      {% for h in horarios %}
-      <a class="horario {{ 'escolhido' if h == hora }}"
-         href="{{ url_for('salao.novo_agendamento', servico=servico.id, data=dia.isoformat(), profissional=preferida.id if preferida else None, hora=h) }}#dados">{{ h }}</a>
+      {% for p in seguidos %}
+      <a class="horario {{ 'escolhido' if p.hora == hora }}"
+         href="{{ url_for('salao.novo_agendamento', hora=p.hora, **parametros) }}#dados">{{ p.hora }}</a>
+      {% endfor %}
+    </div>
+  {% elif com_espera %}
+    <p class="vazio">Não dá para fazer tudo seguido neste dia. Opções com espera entre os serviços:</p>
+    <div class="lista-espera">
+      {% for p in com_espera %}
+      <a class="opcao-espera" href="{{ url_for('salao.novo_agendamento', hora=p.hora, **parametros) }}#dados">
+        <strong>{{ p.hora }}</strong>
+        <span>{% for e in p.esperas %}espera de {{ e.minutos | duracao }} antes de {{ e.antes_de }}{{ "; " if not loop.last }}{% endfor %}</span>
+      </a>
       {% endfor %}
     </div>
   {% else %}
-    <p class="vazio">Nenhum horário livre nesse dia{% if preferida %} com {{ preferida.nome }}{% endif %}.</p>
+    <p class="vazio">Nenhum horário possível nesse dia. Tente outro dia ou outra profissional.</p>
   {% endif %}
 </section>
 {% endif %}
 
 {# ---------- 3. Dados da cliente ---------- #}
-{% if servico and (hora or erro) %}
+{% if servicos and (plano or erro) %}
 <section class="bloco bloco-form" id="dados">
   <h2>Dados da cliente</h2>
   {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
 
-  {% if hora %}
-  <div class="escolha">
-    <strong>{{ servico.nome }}</strong>
-    <span>{{ dia | dia_curto }}, {{ dia.strftime('%d/%m') }} às {{ hora }}</span>
-    <span>{{ "com " ~ preferida.nome if preferida else "profissional automática" }}</span>
-  </div>
+  {% if plano %}
+  <ol class="linha-do-tempo">
+    {% for passo in plano.passos %}
+      {% set espera = plano.esperas | selectattr("antes_de", "equalto", passo.bloco.servicos[0].nome) | first %}
+      {% if espera and not loop.first %}<li class="espera">⏳ Espera de {{ espera.minutos | duracao }}</li>{% endif %}
+      {% set ns = namespace(momento=passo.inicio) %}
+      {% for s in passo.bloco.servicos %}
+      <li>
+        <span class="hora">{{ ns.momento.strftime('%H:%M') }}</span>
+        <span class="o-que"><strong>{{ s.nome }}</strong> com {{ passo.profissional.nome }}</span>
+        <span class="valor">{{ s.preco_centavos | reais }}</span>
+      </li>
+      {% set ns.momento = ns.momento + s.duracao_minutos | minutos %}
+      {% endfor %}
+    {% endfor %}
+  </ol>
 
   <form method="post" class="formulario">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="servico" value="{{ servico.id }}">
+    <input type="hidden" name="hora" value="{{ plano.hora }}">
     <input type="hidden" name="data" value="{{ dia.isoformat() }}">
-    <input type="hidden" name="profissional" value="{{ preferida.id if preferida }}">
-    <input type="hidden" name="hora" value="{{ hora }}">
+    {% for i in ids %}<input type="hidden" name="servico" value="{{ i }}">{% endfor %}
+    {% for e in escolhas if e.preferida %}<input type="hidden" name="pref_{{ e.area }}" value="{{ e.preferida }}">{% endfor %}
 
     <div class="campos-lado">
       <label class="campo"><span>Nome</span>
